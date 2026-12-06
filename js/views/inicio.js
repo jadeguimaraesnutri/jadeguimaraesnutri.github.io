@@ -77,7 +77,7 @@ export function installGuide(swap = false) {
 }
 
 const TOUR = [
-  ["Bem-vinda ao seu app 🤎", "Ele foi feito para você: conteúdo do Instagram, consultas, pacientes e dinheiro num lugar só. Tudo fica guardado no seu celular, com senha."],
+  ["Bem-vinda ao Jade Nutri 🤎", "Conteúdo do Instagram, consultas, pacientes e dinheiro num lugar só. Tudo fica guardado no seu celular, com senha."],
   ["Embaixo ficam os 5 cantinhos", "<b>Início</b>: o que fazer hoje. <b>Conteúdo</b>: os 3 meses de posts prontos. <b>Agenda</b>: consultas e compromissos. <b>Pacientes</b>: fichas e planos alimentares. <b>Mais</b>: financeiro, IA, editor de vídeo, aprender e ajustes."],
   ["Toque em um dia para ver tudo", "Cada post abre numa janelinha com o cenário, a roupa, a fala em tópicos, a legenda pronta e os botões de gravar, editar, postar e agendar."],
   ["Tudo pode ser mudado", "Textos, datas, cores, tamanho da letra, o que aparece no Início. Apagou sem querer? A cópia de segurança em Mais → Manutenção resolve."],

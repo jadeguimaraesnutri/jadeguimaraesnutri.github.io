@@ -1,5 +1,6 @@
 // Entrada do app: trava/primeiro acesso, rotas, lembretes.
 import * as St from "./store.js";
+import "./fx.js";
 import { esc, $, $$, toast, sheet, closeAllSheets, sheetOpen, copy } from "./ui.js";
 import { hasVault } from "./store.js";
 
@@ -75,7 +76,7 @@ function keypad({ title, sub, onDone, extra = "" }) {
 // ---------- primeiro acesso ----------
 async function onboarding() {
   $("#tabs").hidden = true;
-  app.innerHTML = `<div class="top"><div class="wrap"><div class="row"><div class="mono">JG</div><b>Jade Nutri</b></div><h1 style="margin-top:16px">Oi, Jade! 🤎</h1><p>Esse app é um presente para organizar seu conteúdo, suas consultas e seu dinheiro, tudo num lugar só.</p></div></div>
+  app.innerHTML = `<div class="top"><div class="wrap"><div class="row"><div class="mono">JG</div><b>Jade Nutri</b></div><h1 style="margin-top:16px">Oi, Jade! 🤎</h1><p>Seu conteúdo, suas consultas e seu dinheiro, tudo num lugar só.</p></div></div>
   <div class="wrap">
     <div class="card"><h3>O que tem aqui</h3><p>📅 3 meses de posts prontos, com roteiro, legenda e horário</p><p>🎥 Câmera com teleprompter e editor de vídeo</p><p>🩺 Agenda, pacientes, plano alimentar com a Tabela TACO</p><p>💰 Cobrança por Pix e controle financeiro</p><p>✨ IA para criar conteúdo com você</p></div>
     <div class="hint"><b>Seus dados ficam só no seu celular, protegidos por senha.</b> Ninguém mais tem acesso, nem quem fez o app.</div>

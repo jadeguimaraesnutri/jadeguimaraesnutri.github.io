@@ -234,7 +234,7 @@ export async function cobrar({ valor, desc = "Consulta de nutrição", pac = nul
       $("#rec", el).onclick = () => {
         if (evento) { evento.valor = v; setPago(evento, true); }
         else St.S.fin.push({ id: St.uid("f"), tipo: "entrada", data: St.today(), valor: v, desc, cat: "Consultas", pacienteId: pac?.id || "", pago: true, forma: "pix" });
-        St.save(); toast("Recebimento registrado 💰"); if (onPaid) onPaid(); else closeSheet();
+        St.save(); window.confete && window.confete(); toast("Recebimento registrado 💰"); if (onPaid) onPaid(); else closeSheet();
       };
       const mp = $("#mp", el); if (mp) mp.onclick = async () => {
         mp.disabled = true; mp.textContent = "Gerando…";

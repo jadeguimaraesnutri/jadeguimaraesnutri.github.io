@@ -1,5 +1,5 @@
 import * as St from "../store.js";
-import { esc, $, sheet, toast, ask, shareFile, term, waShare } from "../ui.js";
+import { esc, $, sheet, toast, ask, shareFile, term } from "../ui.js";
 import { usage, blobDel, wipeAll } from "../db.js";
 
 const CHECK = [
@@ -39,9 +39,6 @@ export async function render(root) {
       <details><summary><b>Uma integração parou (ficou vermelha)</b></summary><p>Quase sempre é uma ${term("chave de API")} ou ${term("token")} que venceu. Abra Mais → Integrações, toque na integração e siga o passo a passo de novo: o app explica onde gerar uma chave nova.</p></details>
       <details><summary><b>Como o app recebe melhorias</b></summary><p>O app vive no endereço de internet (link). Quando alguém publica uma versão nova nesse endereço, seu app baixa sozinha na próxima vez que abrir e avisa "Nova versão pronta". Seus dados não são afetados: eles ficam no seu celular, não no link.</p></details>
       <details><summary><b>Quero mexer no app eu mesma</b></summary><p>O app é feito com HTML, CSS e JavaScript simples, sem nada pago. O código fica no GitHub. Em Mais → Aprender tem o caminho para aprender a mexer com ajuda de IA (Claude ou ChatGPT explicam linha por linha).</p></details></div>
-    <div class="card line"><h3>Prefere que alguém cuide disso?</h3><p>Plano de manutenção com o Gabriel: atualizações, ajustes, novas funções e socorro quando algo parar.</p>
-      <p><b>R$ 249/mês</b> ou <b>R$ 2.490/ano</b> (2 meses grátis).</p><p class="small muted">Totalmente opcional: o app funciona sem isso, para sempre.</p>
-      <a class="btn sec block" target="_blank" rel="noopener" href="${waShare("Oi Gabriel! Quero saber mais sobre o plano de manutenção do meu app 🤎")}">Falar com o Gabriel (escolha o contato dele)</a></div>
     <details class="card line"><summary style="color:var(--red)"><b>Zona de perigo</b></summary><p class="small">Apaga todos os dados deste celular (posts, pacientes, financeiro, vídeos). Faça uma cópia antes.</p><button class="btn warn block" id="wipe">Apagar tudo deste celular</button></details>
   </div>`;
   root.onchange = e => { const k = e.target.dataset.ck; if (!k) return; M.checklist[MES()] = { ...(M.checklist[MES()] || {}), [k]: e.target.checked }; St.save(); };
