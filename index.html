@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://images.pexels.com https://cdn.pixabay.com https://pixabay.com; media-src 'self' blob: data: https://videos.pexels.com https://player.vimeo.com https://*.vimeocdn.com https://cdn.pixabay.com; connect-src 'self' blob: data: https://graph.instagram.com https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://api.pexels.com https://pixabay.com https://videos.pexels.com https://player.vimeo.com https://*.vimeocdn.com https://images.pexels.com https://cdn.pixabay.com https://*.supabase.co wss://*.supabase.co; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#e3a92b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Jade Nutri">
+<title>Jade Nutri</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="app" aria-live="polite">
+  <div class="boot"><div class="mono">JG</div><p>Abrindo seu app…</p></div>
+</div>
+<nav id="tabs" class="tabs" hidden aria-label="Menu principal">
+  <a href="#/inicio" data-tab="inicio"><span class="ti">⌂</span><span>Início</span></a>
+  <a href="#/conteudo" data-tab="conteudo"><span class="ti">▶</span><span>Conteúdo</span></a>
+  <a href="#/agenda" data-tab="agenda"><span class="ti">▦</span><span>Agenda</span></a>
+  <a href="#/pacientes" data-tab="pacientes"><span class="ti">♡</span><span>Pacientes</span></a>
+  <a href="#/mais" data-tab="mais"><span class="ti">☰</span><span>Mais</span></a>
+</nav>
+<div id="sheet" class="ov" hidden></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<noscript><p style="padding:20px">Este app precisa de JavaScript ligado no navegador.</p></noscript>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
