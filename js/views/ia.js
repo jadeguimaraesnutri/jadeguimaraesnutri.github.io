@@ -11,7 +11,8 @@ export function render(root) {
     ${ok ? `<div class="hint small">Conectada: <b>${esc(AI.PROV[S.ia.provedor]?.nome || S.ia.provedor)}</b>. <button class="btn sec sm" id="cfg">Trocar</button></div>` :
       `<div class="card"><h3>Conectar a IA (grátis)</h3><p>Você precisa de uma ${term("chave de API")} do Google. É grátis e leva 2 minutos.</p><button class="btn block" id="cfg">Conectar agora</button></div>`}
     <div class="grid2">
-      <button class="tile hl" data-a="mes"><span class="ic">📅</span><b>Posts do próximo mês</b><span>Roteiros completos no seu estilo, direto no calendário</span></button>
+      <button class="tile hl" data-a="voz" style="grid-column:1/-1"><span class="ic">🎙</span><b>Falar com a assistente</b><span>Converse por voz: ideias, legendas, dúvidas do app</span></button>
+      <button class="tile" data-a="mes"><span class="ic">📅</span><b>Posts do próximo mês</b><span>Roteiros completos no seu estilo, direto no calendário</span></button>
       <button class="tile" data-a="analise"><span class="ic">📊</span><b>Analisar o mês</b><span>Mande prints do Instagram e veja o que funcionou</span></button>
       <button class="tile" data-a="ideia"><span class="ic">💡</span><b>Ideia → post</b><span>Transforma uma ideia num roteiro pronto</span></button>
       <button class="tile" data-a="material"><span class="ic">📄</span><b>Material educativo</b><span>Guia ou texto para mandar às pacientes</span></button>
@@ -28,7 +29,7 @@ export function render(root) {
   $("#cfg", root).onclick = () => setup(() => render(root));
   root.onclick = e => {
     const a = e.target.closest("[data-a]")?.dataset.a; if (!a) return;
-    ({ mes: need(gerarMes), analise: need(analisar), ideia: need(ideia), material: need(material), chat: need(conversar), hist: historico })[a]();
+    ({ voz: () => import("../voz.js").then(m => m.abrir()), mes: need(gerarMes), analise: need(analisar), ideia: need(ideia), material: need(material), chat: need(conversar), hist: historico })[a]();
   };
 }
 

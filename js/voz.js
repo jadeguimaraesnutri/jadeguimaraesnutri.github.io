@@ -1,0 +1,139 @@
+// Assistente por voz: a Jade fala, a IA (Gemini) ouve o áudio e responde falando.
+// Nada de pacientes vai para a IA: só a data de hoje e os títulos dos posts.
+import * as St from "./store.js";
+import { esc, $, sheet, toast } from "./ui.js";
+import * as AI from "./ai.js";
+
+const ROTAS = { inicio: "Início", conteudo: "Conteúdo (calendário de posts)", agenda: "Agenda", pacientes: "Pacientes", financeiro: "Financeiro", ia: "Inteligência Artificial", editor: "Editor de vídeo", bancos: "Bancos de imagens", materiais: "Materiais", carreira: "Plano de carreira", aprender: "Aprender", integracoes: "Integrações", manutencao: "Manutenção e cópia de segurança", ajustes: "Ajustes" };
+let conversa = [];
+
+// ---------- fala ----------
+function vozBR() {
+  const vs = speechSynthesis.getVoices().filter(v => /^pt(-|_)BR/i.test(v.lang));
+  return vs.find(v => /Google|Luciana|Francisca|Thalita|Natural/i.test(v.name)) || vs.find(v => /female|mulher/i.test(v.name)) || vs[0] || null;
+}
+export function falar(texto, fim) {
+  if (!("speechSynthesis" in window) || St.S.ui.vozMudo) { fim && fim(); return; }
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(String(texto).replace(/[*_#>`]/g, "").replace(/\p{Extended_Pictographic}/gu, ""));
+    u.lang = "pt-BR"; u.rate = St.S.ui.vozVel || 1.05; u.pitch = 1.05; const v = vozBR(); if (v) u.voice = v;
+    u.onend = () => fim && fim(); u.onerror = () => fim && fim();
+    speechSynthesis.speak(u);
+  } catch (e) { fim && fim(); }
+}
+if ("speechSynthesis" in window) { try { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => {}; } catch (e) {} }
+
+// ---------- gravação → WAV 16 kHz (formato que o Gemini entende em qualquer celular) ----------
+async function paraWav(blob) {
+  const buf = await blob.arrayBuffer();
+  const Ctx = window.AudioContext || window.webkitAudioContext; const ctx = new Ctx();
+  const audio = await new Promise((ok, err) => { const p = ctx.decodeAudioData(buf, ok, err); if (p && p.then) p.then(ok, err); });
+  const rate = 16000, len = Math.ceil(audio.duration * rate);
+  const off = new OfflineAudioContext(1, len, rate); const src = off.createBufferSource(); src.buffer = audio; src.connect(off.destination); src.start();
+  const r = await off.startRendering(); try { ctx.close(); } catch (e) {}
+  const pcm = r.getChannelData(0), out = new DataView(new ArrayBuffer(44 + pcm.length * 2));
+  const w = (o, s) => [...s].forEach((c, i) => out.setUint8(o + i, c.charCodeAt(0)));
+  w(0, "RIFF"); out.setUint32(4, 36 + pcm.length * 2, true); w(8, "WAVE"); w(12, "fmt "); out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, 1, true);
+  out.setUint32(24, rate, true); out.setUint32(28, rate * 2, true); out.setUint16(32, 2, true); out.setUint16(34, 16, true); w(36, "data"); out.setUint32(40, pcm.length * 2, true);
+  for (let i = 0; i < pcm.length; i++) { const s = Math.max(-1, Math.min(1, pcm[i])); out.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true); }
+  const bytes = new Uint8Array(out.buffer); let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return { mime: "audio/wav", b64: btoa(bin), dur: audio.duration };
+}
+
+function contexto() {
+  const h = St.today(), S = St.S;
+  const prox = [...S.posts].filter(p => p.d >= h && p.status !== "postado").sort((a, b) => a.d.localeCompare(b.d)).slice(0, 5).map(p => `${p.d} ${p.h || ""} "${p.t}"`).join("; ");
+  const cons = S.eventos.filter(e => e.tipo === "consulta" && (e.inicio || "").startsWith(h) && e.status !== "cancelada").length;
+  return `Hoje é ${new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}, ${new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}. Próximos posts: ${prox || "nenhum"}. Consultas hoje: ${cons} (sem nomes, por privacidade).`;
+}
+const INSTR = `Você é a assistente de voz do app Jade Nutri, falando com a nutricionista Jade. Responda em português do Brasil, de forma calorosa, curta (no máximo 3 frases, pois será lida em voz alta) e natural, sem listas nem emojis.
+Você ajuda com: ideias de conteúdo, legendas, explicar como usar o app, informações públicas e gerais de nutrição, organização do dia. Não atende pacientes nem faz recomendação individual.
+Telas do app que você pode abrir: ${Object.entries(ROTAS).map(([k, v]) => `${k} (${v})`).join(", ")}.
+Responda SOMENTE em JSON: {"ouvi": "o que a Jade disse, transcrito", "resposta": "sua fala", "abrir": "nome-da-tela ou vazio"}`;
+
+async function perguntar({ audio, texto }) {
+  const hist = conversa.slice(-6).map(m => `${m.q ? "Jade" : "Assistente"}: ${m.t}`).join("\n");
+  const prompt = `${contexto()}\n${hist ? "Conversa até agora:\n" + hist + "\n" : ""}${audio ? "A Jade falou no áudio anexo." : "A Jade escreveu: " + texto}`;
+  const raw = await AI.ask(prompt, { system: AI.REGRAS + "\n\n" + INSTR, images: audio ? [audio] : [], json: true, maxTokens: 1500 });
+  let j; try { j = AI.parseJSON(raw); } catch (e) { j = { resposta: String(raw).slice(0, 400) }; }
+  return { ouvi: j.ouvi || texto || "", resposta: j.resposta || "Desculpa, não entendi. Pode repetir?", abrir: ROTAS[j.abrir] ? j.abrir : "" };
+}
+
+// ---------- tela da assistente ----------
+export function abrir({ saudacao = false } = {}) {
+  if (!AI.hasKey()) { import("./views/ia.js").then(m => m.setup(() => abrir({ saudacao }))); return; }
+  if ((St.S.ia.provedor || "gemini") !== "gemini") { toast("A conversa por voz usa o Google Gemini. Troque em Mais → Inteligência Artificial.", 4500); }
+  let rec = null, stream = null, chunks = [], estado = "pronto";
+  const bolhas = () => conversa.map(m => `<div class="card ${m.q ? "" : "line"}" style="${m.q ? "margin-left:14%;background:color-mix(in srgb,var(--must) 30%,var(--glass))" : "margin-right:10%"}">${esc(m.t)}</div>`).join("");
+  const corpo = () => `<div style="text-align:center;margin-top:10px">
+      <button class="mic ${estado}" id="mic" aria-label="Falar">${estado === "gravando" ? "■" : "🎙"}</button>
+      <p class="muted" id="est">${estado === "gravando" ? "Ouvindo… toque para enviar" : estado === "pensando" ? "Pensando…" : estado === "falando" ? "Falando… (toque no microfone para interromper)" : "Toque no microfone e fale"}</p></div>
+    <div id="cv">${bolhas()}</div>
+    <div class="row" style="margin-top:8px"><input id="tx" placeholder="Ou escreva aqui" style="flex:1"><button class="btn sm" id="env">Enviar</button></div>
+    <label class="ck small"><input type="checkbox" id="mudo" ${St.S.ui.vozMudo ? "checked" : ""}> Responder só por escrito (sem voz)</label>
+    <p class="small muted">🔒 Não fale nomes ou dados de pacientes aqui. A assistente usa o Google Gemini.</p>`;
+  const s = sheet({ title: "Assistente", body: corpo(), onClose: () => { try { speechSynthesis.cancel(); } catch (e) {} if (stream) stream.getTracks().forEach(t => t.stop()); },
+    onMount: el => {
+      const atualizar = () => { s.update(corpo()); const cv = $("#cv", s.el); cv && cv.lastElementChild && cv.lastElementChild.scrollIntoView({ block: "end" }); };
+      const responder = async entrada => {
+        estado = "pensando"; atualizar();
+        try {
+          const r = await perguntar(entrada);
+          if (r.ouvi) conversa.push({ q: true, t: r.ouvi }); conversa.push({ q: false, t: r.resposta });
+          estado = "falando"; atualizar();
+          falar(r.resposta, () => { if (estado === "falando") { estado = "pronto"; atualizar(); } });
+          if (r.abrir) setTimeout(() => { location.hash = "#/" + r.abrir; }, 900);
+        } catch (e) { estado = "pronto"; conversa.push({ q: false, t: "⚠️ " + e.message }); atualizar(); }
+      };
+      $("#mic", el).onclick = async () => {
+        if (estado === "falando") { try { speechSynthesis.cancel(); } catch (e) {} estado = "pronto"; atualizar(); return; }
+        if (estado === "pensando") return;
+        if (estado === "gravando") { rec.stop(); return; }
+        try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+        catch (e) { toast("Permita o uso do microfone para falar com a assistente.", 4000); return; }
+        chunks = []; rec = new MediaRecorder(stream);
+        rec.ondataavailable = ev => ev.data.size && chunks.push(ev.data);
+        rec.onstop = async () => {
+          stream.getTracks().forEach(t => t.stop()); stream = null;
+          const blob = new Blob(chunks, { type: rec.mimeType || "audio/webm" });
+          try { const a = await paraWav(blob); if (a.dur < 0.4) { estado = "pronto"; atualizar(); return toast("Não deu para ouvir. Segure um pouco mais."); } responder({ audio: a }); }
+          catch (e) { estado = "pronto"; atualizar(); toast("Não consegui ler o áudio. Tente escrever."); }
+        };
+        rec.start(); estado = "gravando"; atualizar();
+        setTimeout(() => { if (rec && rec.state === "recording") rec.stop(); }, 30000);
+      };
+      $("#env", el).onclick = () => { const t = $("#tx", el).value.trim(); if (!t) return; conversa.push({ q: true, t }); responder({ texto: t }); };
+      $("#tx", el).onkeydown = e => { if (e.key === "Enter") $("#env", el).click(); };
+      $("#mudo", el).onchange = e => { St.S.ui.vozMudo = e.target.checked; St.save(); if (e.target.checked) try { speechSynthesis.cancel(); } catch (er) {} };
+    } });
+  if (saudacao) {
+    const nome = (St.S.perfil.nome || "Jade").split(" ")[0];
+    const t = `Oi, ${nome}! Que alegria te ver por aqui. Eu sou a sua assistente: posso te dar ideias de posts, escrever legendas, explicar o app e abrir qualquer tela pra você. É só tocar no microfone e falar comigo.`;
+    conversa.push({ q: false, t }); s.update(corpo()); estado = "falando"; s.update(corpo());
+    falar(t, () => { estado = "pronto"; s.update(corpo()); });
+  }
+}
+
+// botão flutuante sempre à mão
+export function fab() {
+  let b = document.getElementById("fabvoz");
+  const mostra = St.isOpen() && AI.hasKey() && St.S.ui.modulos.ia !== false;
+  if (!mostra) { if (b) b.remove(); return; }
+  if (b) return;
+  b = document.createElement("button"); b.id = "fabvoz"; b.className = "fab"; b.setAttribute("aria-label", "Falar com a assistente"); b.textContent = "🎙";
+  b.onclick = () => abrir(); document.body.appendChild(b);
+}
+
+// chave vinda do link pessoal (#ia=...): guardada só até o cofre ser aberto/criado
+export function pegarChaveDoLink() {
+  const h = location.hash || ""; const m = h.match(/^#ia=([A-Za-z0-9_\-]{20,})/);
+  if (!m) return;
+  try { sessionStorage.setItem("jn-ia", m[1]); } catch (e) {}
+  history.replaceState(null, "", location.pathname);
+}
+export function aplicarChave(S) {
+  let k = null; try { k = sessionStorage.getItem("jn-ia"); sessionStorage.removeItem("jn-ia"); } catch (e) {}
+  if (k && S) { S.ia.provedor = "gemini"; S.ia.chave = k; S.ia.modelo = ""; S.integ.ia = "ok"; return true; }
+  return false;
+}

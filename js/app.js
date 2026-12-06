@@ -1,6 +1,7 @@
 // Entrada do app: trava/primeiro acesso, rotas, lembretes.
 import * as St from "./store.js";
 import "./fx.js";
+import * as Voz from "./voz.js";
 import { esc, $, $$, toast, sheet, closeAllSheets, sheetOpen, copy } from "./ui.js";
 import { hasVault } from "./store.js";
 
@@ -47,6 +48,7 @@ async function route() {
     app.innerHTML = "";
     const view = document.createElement("div"); app.appendChild(view);
     await mod.render(view, current.params);
+    Voz.fab();
     window.scrollTo(0, 0);
   } catch (e) {
     console.error(e);
@@ -92,6 +94,7 @@ function createPin() {
       if (first !== second) { toast("As senhas não são iguais. Vamos de novo."); createPin(); return; }
       app.innerHTML = `<div class="boot"><div class="mono">JG</div><p>Preparando tudo para você…</p></div>`;
       const seed = St.defaults();
+      Voz.aplicarChave(seed);
       try { const r = await fetch("data/posts.json"); if (r.ok) { const posts = await r.json(); seed.posts = posts.map(p => ({ ...p, id: St.uid("p"), status: "planejado" })); } } catch (e) {}
       const code = await St.createVault(first, seed);
       showRecovery(code);
@@ -109,9 +112,10 @@ function showRecovery(code) {
   <button class="btn block" id="fim" disabled>Entrar no app</button></div>`;
   $("#cp").onclick = () => copy(code, "Código copiado");
   $("#ok").onchange = e => $("#fim").disabled = !e.target.checked;
-  $("#fim").onclick = async () => { St.S.ui.lembrar = $("#rem").checked; await setLembrar($("#rem").checked); lsSet(LA, String(Date.now())); St.save(); enter(true); };
+  $("#fim").onclick = async () => { try { speechSynthesis.speak(new SpeechSynthesisUtterance(" ")); } catch (e) {} St.S.ui.lembrar = $("#rem").checked; await setLembrar($("#rem").checked); lsSet(LA, String(Date.now())); St.save(); enter(true); };
 }
 function lockScreen() {
+  document.getElementById("fabvoz")?.remove();
   $("#tabs").hidden = true;
   keypad({ title: "Bem-vinda de volta", sub: "Digite sua senha", onDone: async pin => {
     // freio contra tentativas: depois de 5 erros, espera cada vez maior (até 15 min)
@@ -140,7 +144,9 @@ function enter(first) {
   applyUI();
   $("#tabs").hidden = false;
   if (!location.hash || location.hash === "#") location.hash = "#/inicio"; else route();
-  if (first) setTimeout(() => import("./views/inicio.js").then(m => m.welcomeTour && m.welcomeTour()), 400);
+  if (!first && Voz.aplicarChave(St.S)) { St.save(); toast("Assistente de IA conectada 🎙", 3500); }
+  Voz.fab();
+  if (first) setTimeout(() => { if (St.S.ia.chave) Voz.abrir({ saudacao: true }); else import("./views/inicio.js").then(m => m.welcomeTour && m.welcomeTour()); }, 500);
   startReminders();
   if (window.__auth) { const a = window.__auth; window.__auth = null; if (a.ok) { St.S.integ.google = "ok"; St.save(); } setTimeout(() => toast(a.erro ? "Login não concluído: " + a.erro : "Conectada à nuvem como " + a.email, 4000), 600); }
 }
@@ -183,6 +189,7 @@ function startReminders() {
 
 // ---------- início ----------
 async function boot() {
+  Voz.pegarChaveDoLink();
   try { const c = await import("./cloud.js"); const r = c.handleAuthRedirect(); if (r) window.__auth = r; } catch (e) {}
   if ("serviceWorker" in navigator) {
     try {
