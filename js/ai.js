@@ -2,7 +2,7 @@
 import * as St from "./store.js";
 
 export const PROV = {
-  gemini: { nome: "Google Gemini (grátis)", modelos: ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-flash-latest"], link: "https://aistudio.google.com/app/apikey" },
+  gemini: { nome: "Google Gemini (grátis)", modelos: ["gemini-flash-latest", "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-2.5-flash"], link: "https://aistudio.google.com/app/apikey" },
   openai: { nome: "ChatGPT (OpenAI, pago)", modelos: ["gpt-4.1-mini", "gpt-4o-mini"], link: "https://platform.openai.com/api-keys" },
   anthropic: { nome: "Claude (Anthropic, pago)", modelos: ["claude-haiku-5-5", "claude-sonnet-5-5"], link: "https://console.anthropic.com/settings/keys" }
 };
@@ -25,10 +25,12 @@ async function jfetch(url, opt) {
   let j = null; try { j = await r.json(); } catch (e) {}
   if (!r.ok) {
     const m = (j && (j.error?.message || j.error?.type || j.message)) || r.statusText;
-    if (r.status === 401 || r.status === 403 || /API key|api_key|permission/i.test(m)) throw new Error("A chave de IA não foi aceita. Confira em Mais → Inteligência Artificial.");
-    if (r.status === 429) throw new Error("Limite gratuito da IA atingido por agora. Espere alguns minutos e tente de novo.");
-    if (r.status >= 500) throw new Error("A IA está sobrecarregada agora. Tente de novo em alguns minutos.");
-    const e = new Error(m || "Erro " + r.status); e.status = r.status; throw e;
+    let txt;
+    if (/API key not valid|API_KEY_INVALID|invalid api key|incorrect api key/i.test(m) || r.status === 401) txt = "A chave de IA não foi aceita. Confira se copiou a chave inteira em Mais → Inteligência Artificial.";
+    else if (r.status === 403) txt = "A chave não tem permissão para esse modelo de IA (" + m + ")";
+    else if (r.status === 429) txt = "Limite gratuito da IA atingido por agora. Espere alguns minutos e tente de novo.";
+    else if (r.status >= 500) txt = "A IA está sobrecarregada agora. Tente de novo em alguns minutos.";
+    const e = new Error(txt || m || "Erro " + r.status); e.status = r.status; e.raw = m; e.chave = /API key not valid|API_KEY_INVALID|invalid api key|incorrect api key/i.test(m) || r.status === 401; throw e;
   }
   return j;
 }
@@ -37,11 +39,12 @@ async function jfetch(url, opt) {
 export async function ask(prompt, { system = REGRAS, images = [], json = false, maxTokens = 8000 } = {}) {
   if (!hasKey()) throw new Error("Cadastre sua chave de IA em Mais → Inteligência Artificial (é grátis com o Google).");
   const p = St.S.ia.provedor || "gemini", key = St.S.ia.chave.trim();
-  const tryModels = St.S.ia.modelo ? [St.S.ia.modelo] : PROV[p].modelos;
+  // tenta primeiro o modelo que já funcionou; se um modelo não existir mais ou não estiver liberado para a chave, passa para o próximo
+  const lista = St.S.ia.modelo ? [St.S.ia.modelo] : [...new Set([St.S.ia.modeloOk, ...PROV[p].modelos].filter(Boolean))];
   let last;
-  for (const model of tryModels) {
-    try { return await call(p, key, model, prompt, system, images, json, maxTokens); }
-    catch (e) { last = e; if (e.status !== 404 && e.status !== 400) throw e; }
+  for (const model of lista) {
+    try { const t = await call(p, key, model, prompt, system, images, json, Math.max(maxTokens, 4096)); if (St.S.ia.modeloOk !== model) { St.S.ia.modeloOk = model; St.save(); } return t; }
+    catch (e) { last = e; if (e.chave || !e.status || e.status >= 500) throw e; if (St.S.ia.modeloOk === model) { St.S.ia.modeloOk = ""; } }
   }
   throw last;
 }
@@ -52,7 +55,7 @@ async function call(p, key, model, prompt, system, images, json, maxTokens) {
     const body = { system_instruction: { parts: [{ text: system }] }, contents: [{ role: "user", parts }], generationConfig: { temperature: 0.8, maxOutputTokens: maxTokens } };
     if (json) body.generationConfig.responseMimeType = "application/json";
     const j = await jfetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": key }, body: JSON.stringify(body) });
-    const t = (j.candidates?.[0]?.content?.parts || []).map(x => x.text || "").join("");
+    const t = (j.candidates?.[0]?.content?.parts || []).filter(x => !x.thought).map(x => x.text || "").join("");
     if (!t) throw new Error("A IA não respondeu (pode ter bloqueado o tema). Reformule o pedido.");
     return t;
   }

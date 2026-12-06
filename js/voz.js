@@ -64,6 +64,8 @@ async function perguntar({ audio, texto }) {
 // ---------- tela da assistente ----------
 export function abrir({ saudacao = false } = {}) {
   if (!AI.hasKey()) { import("./views/ia.js").then(m => m.setup(() => abrir({ saudacao }))); return; }
+  // a primeira vez que a assistente abre (com a chave ligada), ela se apresenta falando
+  if (!St.S.ia.saudou) { saudacao = true; St.S.ia.saudou = true; St.save(); }
   if ((St.S.ia.provedor || "gemini") !== "gemini") { toast("A conversa por voz usa o Google Gemini. Troque em Mais → Inteligência Artificial.", 4500); }
   let rec = null, stream = null, chunks = [], estado = "pronto";
   const bolhas = () => conversa.map(m => `<div class="card ${m.q ? "" : "line"}" style="${m.q ? "margin-left:14%;background:color-mix(in srgb,var(--must) 30%,var(--glass))" : "margin-right:10%"}">${esc(m.t)}</div>`).join("");
