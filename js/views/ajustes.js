@@ -1,9 +1,11 @@
 import * as St from "../store.js";
 import { esc, $, sheet, closeSheet, toast, ask, field, select, formData } from "../ui.js";
-import { applyUI, setLembrar, lockNow } from "../app.js";
+import { applyUI, setLembrar, lockNow, carregarMarca } from "../app.js";
+import { logo, assinatura, ESTILOS } from "../logo.js";
+import { blobSet, blobDel } from "../db.js";
 import { setupConsultorio } from "../clinic.js";
 
-const CORES = [["#e3a92b", "Mostarda"], ["#c2456b", "Rosa"], ["#3f7a2e", "Folha"], ["#b5651d", "Terracota"], ["#3d6f8c", "Azul mar"], ["#7a5ea8", "Lavanda"]];
+const CORES = [["#c9ad95", "Nude"], ["#c6a46a", "Champanhe"], ["#e3a92b", "Mostarda"], ["#c2456b", "Rosa"], ["#3f7a2e", "Folha"], ["#b5651d", "Terracota"], ["#3d6f8c", "Azul mar"], ["#7a5ea8", "Lavanda"]];
 const MODS = [["conteudo", "Conteúdo e Instagram"], ["editor", "Editor de vídeo"], ["agenda", "Agenda"], ["pacientes", "Pacientes"], ["financeiro", "Financeiro"], ["ia", "Inteligência Artificial"], ["carreira", "Plano de carreira"], ["aprender", "Aprender"]];
 
 export function render(root) {
@@ -11,6 +13,14 @@ export function render(root) {
   const lembrar = (() => { try { return localStorage.getItem("jn-lembrar") === "1"; } catch (e) { return false; } })();
   root.innerHTML = `<div class="top"><div class="wrap"><h1>Ajustes</h1><p>Deixe o app do seu jeito.</p></div></div>
   <div class="wrap">
+    <div class="card"><h3>Sua marca</h3><p class="small muted">Escolha o logo do app ou use uma imagem sua. Muda o cabeçalho, a tela de senha e o ícone.</p>
+      <div class="marcas">${ESTILOS.map(([k, n]) => `<button type="button" class="mc ${!U.marca.temImg && U.marca.estilo === k ? "on" : ""}" data-est="${k}">${logo(64, "logo", k)}<span>${n}</span></button>`).join("")}
+        <button type="button" class="mc ${U.marca.temImg ? "on" : ""}" id="mimg">${U.marca.temImg ? logo(64) : `<span class="mplus">+</span>`}<span>Minha imagem</span></button></div>
+      <input type="file" id="mfile" accept="image/png,image/jpeg,image/webp" hidden>
+      ${field("mtit", "Nome na assinatura", U.marca.titulo)}${field("msub", "Frase abaixo do nome", U.marca.sub)}
+      <div class="prevmarca">${logo(44)}${assinatura()}</div>
+      <button class="btn sec block" id="msave">Salvar assinatura</button>
+      <p class="small muted" style="margin-top:8px">Ícone da tela inicial do iPhone: depois de trocar, apague o atalho antigo e adicione de novo pelo Safari (Compartilhar → Adicionar à Tela de Início).</p></div>
     <div class="card"><h3>Aparência</h3>
       <label>Tamanho da letra: <span id="tv">${U.tamanho}</span></label><input type="range" id="fs" min="15" max="24" value="${U.tamanho}">
       <label>Cor de destaque</label><div class="chips">${CORES.map(([c, n]) => `<button class="pill o" data-cor="${c}" style="min-height:44px;${U.cor === c ? "outline:3px solid " + c : ""}"><i style="width:16px;height:16px;border-radius:50%;background:${c};display:inline-block;margin-right:6px"></i>${n}</button>`).join("")}</div>
@@ -40,6 +50,23 @@ export function render(root) {
   $("[name=tema]", root).onchange = e => { U.tema = e.target.value; applyUI(); St.save(); };
   root.onclick = async e => {
     const c = e.target.closest("[data-cor]"); if (c) { U.cor = c.dataset.cor; applyUI(); St.save(); return render(root); }
+    const est = e.target.closest("[data-est]");
+    if (est) { U.marca.estilo = est.dataset.est; U.marca.temImg = false; try { await blobDel("marca-img"); } catch (er) {} St.save(); await carregarMarca(U.marca); toast("Logo trocado"); return render(root); }
+    if (e.target.closest("#mimg")) return $("#mfile", root).click();
+    if (e.target.closest("#msave")) { const f = formData(root); U.marca.titulo = f.mtit.trim().slice(0, 60); U.marca.sub = f.msub.trim().slice(0, 80); St.save(); await carregarMarca(U.marca); toast("Assinatura salva"); return render(root); }
+  };
+  $("#mfile", root).onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    if (!/^image\/(png|jpeg|webp)$/.test(f.type)) return toast("Use uma imagem PNG, JPG ou WEBP");
+    if (f.size > 8e6) return toast("Imagem muito grande (máximo 8 MB)");
+    try {
+      // recorta no centro em quadrado e reduz para 512 px (leve e nítido)
+      const im = new Image(); const u = URL.createObjectURL(f); im.src = u; await im.decode();
+      const c = document.createElement("canvas"); c.width = c.height = 512; const x = c.getContext("2d"); const s = Math.min(im.naturalWidth, im.naturalHeight);
+      x.drawImage(im, (im.naturalWidth - s) / 2, (im.naturalHeight - s) / 2, s, s, 0, 0, 512, 512); URL.revokeObjectURL(u);
+      const blob = await new Promise(r => c.toBlob(r, "image/png"));
+      await blobSet("marca-img", blob); U.marca.temImg = true; St.save(); await carregarMarca(U.marca); toast("Seu logo foi aplicado"); render(root);
+    } catch (er) { toast("Não consegui abrir essa imagem. Tente outra."); }
   };
   root.onchange = e => {
     const m = e.target.dataset.mod; if (m) { U.modulos[m] = e.target.checked; St.save(); toast(e.target.checked ? "Ligado" : "Escondido"); }
@@ -59,7 +86,7 @@ export function render(root) {
   $("#tn", root).onclick = async () => {
     if (!("Notification" in window) || Notification.permission !== "granted") return toast("Ligue os lembretes primeiro");
     const reg = await navigator.serviceWorker?.getRegistration();
-    if (reg) reg.showNotification("Jade Nutri", { body: "Assim vão chegar seus lembretes 🤎", icon: "icons/icon-192.png" }); else new Notification("Jade Nutri", { body: "Assim vão chegar seus lembretes 🤎" });
+    if (reg) reg.showNotification("JG NUTRI", { body: "Assim vão chegar seus lembretes", icon: "icons/icon-192.png" }); else new Notification("JG NUTRI", { body: "Assim vão chegar seus lembretes" });
   };
   $("#lb", root).onchange = async e => { await setLembrar(e.target.checked); S.ui.lembrar = e.target.checked; St.save(); toast("Pronto"); };
   $("#lk", root).onclick = () => lockNow();
@@ -73,6 +100,6 @@ function trocarSenha() {
       if (!/^\d{6}$/.test(f.n)) return toast("A nova senha precisa ter 6 números");
       if (f.n !== f.c) return toast("As senhas novas não são iguais");
       const ok = await St.changePin(f.a, f.n); if (!ok) return toast("Senha atual incorreta");
-      closeSheet(); toast("Senha trocada ✅");
+      closeSheet(); toast("Senha trocada");
     }; } });
 }

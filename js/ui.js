@@ -1,4 +1,5 @@
 // Ajudantes de interface: escapar texto, pop-ups, avisos, datas, dinheiro, WhatsApp, cópia, impressão.
+import { ic } from "./icons.js";
 export const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -16,7 +17,7 @@ export const fmtDL = s => { const d = pd(s); return `${WDL[d.getDay()]}, ${d.get
 export const wd = s => WD[pd(s).getDay()];
 export const mesNome = (y, m) => `${MESL[m][0].toUpperCase()}${MESL[m].slice(1)} ${y}`;
 export const fmtMoney = v => (Number(v) || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-export const parseMoney = s => { if (typeof s === "number") return s; const t = String(s || "").replace(/[^\d,.-]/g, ""); const n = t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t; return Math.round((parseFloat(n) || 0) * 100) / 100; };
+export const parseMoney = s => { if (typeof s === "number") return s; const t = String(s || "").replace(/[^\d,.-]/g, ""); const n = t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : /^-?\d{1,3}(\.\d{3})+$/.test(t) ? t.replace(/\./g, "") : t; return Math.round((parseFloat(n) || 0) * 100) / 100; };
 export const idade = nasc => { if (!nasc) return ""; const n = pd(nasc), t = new Date(); let a = t.getFullYear() - n.getFullYear(); if (t < new Date(t.getFullYear(), n.getMonth(), n.getDate())) a--; return a; };
 export const onlyDigits = s => String(s || "").replace(/\D/g, "");
 export function waLink(phone, text) {
@@ -40,7 +41,7 @@ const stack = [];
 function build(entry) {
   const d = document.createElement("div");
   d.className = "sheet"; d.setAttribute("role", "dialog"); d.setAttribute("aria-modal", "true"); d.setAttribute("aria-label", entry.title);
-  d.innerHTML = `<div class="sh"><b>${esc(entry.title)}</b><button class="x" type="button" data-close aria-label="Fechar">×</button></div><div class="sb">${entry.body}</div>${entry.foot ? `<div class="sf">${entry.foot}</div>` : ""}`;
+  d.innerHTML = `<div class="sh"><b>${esc(entry.title)}</b><button class="x" type="button" data-close aria-label="Fechar">${ic("fechar")}</button></div><div class="sb">${entry.body}</div>${entry.foot ? `<div class="sf">${entry.foot}</div>` : ""}`;
   entry.el = d;
   return d;
 }
@@ -77,7 +78,11 @@ export function closeSheet(fromPop) {
   if (fromPop !== true) { ignorePop++; try { history.back(); } catch (e) { ignorePop--; } }
 }
 let ignorePop = 0;
-export function closeAllSheets(silent) { while (stack.length) closeSheet(silent === true); }
+export function closeAllSheets(silent) {
+  const n = stack.length; while (stack.length) closeSheet(true);
+  // um único "voltar" para todas as janelas (vários seguidos o navegador pode juntar e o botão voltar se perde)
+  if (n && silent !== true) { ignorePop++; try { history.go(-n); } catch (e) { ignorePop--; } }
+}
 // Troca a janela de cima por outra, sem mexer no histórico (evita o botão voltar se perder)
 export function swapSheet({ title = "", body = "", foot = "", onMount = null, onClose = null }) {
   if (!stack.length) return sheet({ title, body, foot, onMount, onClose });
@@ -90,8 +95,15 @@ export const sheetOpen = () => stack.length > 0;
 // Telas por cima de tudo (ex.: câmera) registram aqui como fechar com o botão voltar
 let overlay = null;
 export function setOverlay(fn) { overlay = fn; }
+export function fecharCamada() { if (overlay) { const f = overlay; overlay = null; try { f(true); } catch (e) {} } }
 export function ignoreNextPop() { ignorePop++; }
-window.addEventListener("popstate", () => { if (ignorePop > 0) { ignorePop--; return; } if (overlay) { const f = overlay; overlay = null; f(); return; } if (stack.length) closeSheet(true); });
+window.addEventListener("popstate", () => {
+  if (ignorePop > 0) { ignorePop--; return; }
+  if (overlay) { const f = overlay; overlay = null; f(); return; }
+  if (stack.length) return closeSheet(true);
+  // sobrou um passo de uma janela que já foi fechada ao mudar de tela: pula ele para o voltar funcionar de primeira
+  const st = history.state; if (st && (st.sheet || st.rec)) try { history.back(); } catch (e) {}
+});
 document.addEventListener("click", e => {
   const ov = $("#sheet");
   if (e.target.closest("[data-close]") && ov.contains(e.target)) { e.preventDefault(); closeSheet(); }

@@ -3,6 +3,7 @@ import * as St from "./store.js";
 import { esc, $, toast, setOverlay, ignoreNextPop } from "./ui.js";
 import { blobSet } from "./db.js";
 import { scriptText } from "./content.js";
+import { ic } from "./icons.js";
 
 function pickMime() {
   const opts = ["video/mp4;codecs=avc1.640028,mp4a.40.2", "video/mp4;codecs=avc1,mp4a", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
@@ -17,15 +18,15 @@ export async function record(post, onSaved) {
   const text = post ? scriptText(post) : "";
   const root = document.createElement("div"); root.className = "rec";
   root.innerHTML = `
-    <div class="rbar"><button class="pillb" id="cl">✕ Fechar</button><span class="sp"></span>
-      <button class="pillb" id="tx">Texto</button><button class="pillb" id="gr">Grade</button><button class="pillb" id="fl">↺ Virar</button></div>
+    <div class="rbar"><button class="pillb" id="cl">${ic("fechar")} Fechar</button><span class="sp"></span>
+      <button class="pillb" id="tx">Texto</button><button class="pillb" id="gr">Grade</button><button class="pillb" id="fl">${ic("virar")} Virar</button></div>
     <div class="stage"><video playsinline muted autoplay></video><div class="grid" hidden></div>
       <div class="prompt" id="pr"><div id="ptx">${esc(text || "Sem roteiro para este post. Fale livremente :)").replace(/\n/g, "<br>")}</div></div>
       <div class="count" id="cnt"></div><div class="timer" id="tm" hidden>00:00</div></div>
     <div class="ctl">
       <div class="adj"><div><small>Velocidade do texto</small><div class="pm"><button id="v-" aria-label="Mais devagar">−</button><b id="vv">${vel}</b><button id="v+" aria-label="Mais rápido">+</button></div></div>
         <div><small>Tamanho da letra</small><div class="pm"><button id="l-" aria-label="Letra menor">−</button><b id="lv">${letra}</b><button id="l+" aria-label="Letra maior">+</button></div></div></div>
-      <div class="shootrow"><button class="pillb" id="rt" style="justify-self:start">↑ Início</button><button class="shoot" id="sh" aria-label="Gravar"></button><span></span></div>
+      <div class="shootrow"><button class="pillb" id="rt" style="justify-self:start">${ic("topo")} Início</button><button class="shoot" id="sh" aria-label="Gravar"></button><span></span></div>
     </div>`;
   document.body.appendChild(root);
   document.body.style.overflow = "hidden";
@@ -37,14 +38,20 @@ export async function record(post, onSaved) {
   aplica();
   let contando = false, fechado = false, facing = "user", stream = null, rec = null, chunks = [], t0 = 0, raf = 0, off = 0, tick = 0, last = 0;
 
+  let geracao = 0;
   async function start() {
-    if (stream) stream.getTracks().forEach(t => t.stop());
+    const minha = ++geracao;
+    if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
     // Não forçamos tamanho vertical: a câmera usa o formato nativo dela (forçar 1080x1920 fazia o celular cortar e "dar zoom").
     const tentativas = [
       { video: { facingMode: facing, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } }, audio: { echoCancellation: true, noiseSuppression: true } },
       { video: { facingMode: facing }, audio: true }
     ];
-    for (const c of tentativas) { try { stream = await navigator.mediaDevices.getUserMedia(c); break; } catch (e) { stream = null; } }
+    let s = null;
+    for (const c of tentativas) { try { s = await navigator.mediaDevices.getUserMedia(c); break; } catch (e) { s = null; } }
+    // fechou a câmera ou trocou de lado enquanto o celular pedia permissão: solta esta câmera
+    if (s && (fechado || minha !== geracao)) { s.getTracks().forEach(t => t.stop()); return; }
+    stream = s;
     if (!stream) { close(); toast("Não consegui abrir a câmera. Permita câmera e microfone para este site nas configurações do navegador.", 5000); return; }
     // se a câmera aceitar zoom, deixa no mínimo (sem ampliação)
     const vt = stream.getVideoTracks()[0];
@@ -54,7 +61,8 @@ export async function record(post, onSaved) {
   function close(fromPop) {
     if (fechado) return; fechado = true; setOverlay(null);
     cancelAnimationFrame(raf); clearInterval(tick);
-    if (rec && rec.state !== "inactive") { rec.onstop = null; rec.stop(); }
+    // fechou no meio da gravação: termina e guarda o que já foi gravado (não perde o take)
+    if (rec && rec.state !== "inactive") rec.stop();
     if (stream) stream.getTracks().forEach(t => t.stop());
     root.remove(); document.body.style.overflow = document.querySelector("#sheet:not([hidden])") ? "hidden" : "";
     if (fromPop !== true) { ignoreNextPop(); try { history.back(); } catch (e) {} }
@@ -81,13 +89,16 @@ export async function record(post, onSaved) {
       para(); clearInterval(tick); sh.classList.remove("on"); $("#tm", root).hidden = true;
       const type = (rec.mimeType || mime || "video/webm").split(";")[0];
       const blob = new Blob(chunks, { type });
+      St.busy(-1);
       if (!blob.size) return toast("A gravação ficou vazia. Tente de novo.");
-      const id = St.uid("v"); await blobSet(id, blob);
+      const id = St.uid("v");
+      try { await blobSet(id, blob); } catch (e) { St.avisarErro(e); return; }
+      if (!St.isOpen()) return;
       St.S.editor.videos.push({ id, nome: post ? `Gravação · ${post.t}` : "Gravação", criado: St.nowISO(), postId: post?.id || null, tipo: type, tam: blob.size });
       if (post) { post.videoId = id; if (post.status === "planejado") post.status = "gravado"; }
       St.save(); close(); toast("Vídeo guardado! Toque em 'Editar vídeo' para cortar e legendar.", 3500); onSaved && onSaved(id);
     };
-    rec.start(1000); sh.classList.add("on"); roda();
+    rec.start(1000); St.busy(1); sh.classList.add("on"); roda();
     t0 = Date.now(); const tm = $("#tm", root); tm.hidden = false;
     tick = setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000); tm.textContent = `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`; }, 500);
   }

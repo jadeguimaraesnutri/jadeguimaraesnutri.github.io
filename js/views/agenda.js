@@ -1,7 +1,8 @@
 import * as St from "../store.js";
-import { esc, $, sheet, closeSheet, toast, copy, fmtDL, pd, iso, addDays, mesNome, waShare, waLink, download } from "../ui.js";
+import { esc, $, sheet, closeSheet, toast, copy, fmtDL, pd, iso, addDays, mesNome, waShare, waLink, download, parseMoney, onlyDigits } from "../ui.js";
 import { postRow, openPost, pil } from "../content.js";
 import { newConsulta, newEvento, openEvent, freeSlotsText, ics, newPatient, jitsi, confirmMsg, freeSlots } from "../clinic.js";
+import { ic } from "../icons.js";
 
 let sel = null, mes = false;
 const COR = { consulta: "var(--leaf)", estudo: "#3d6f8c", gravacao: "#c2456b", pessoal: "#8a6d5a", compromisso: "var(--must)" };
@@ -37,12 +38,12 @@ export function render(root, params = []) {
     ${grid}
     ${sel !== hoje ? `<p style="text-align:center;margin:6px 0"><button class="btn sec sm" data-d="${hoje}">Hoje</button></p>` : ""}
     <h2>${sel === hoje ? "Hoje" : esc(fmtDL(sel))}</h2>
-    <div class="list">${evSel.map(e => `<button class="it" data-ev="${e.id}" style="--pc:${COR[e.tipo] || "var(--must)"}"><span class="d"><b style="font-size:17px">${e.inicio.slice(11, 16)}</b></span><span class="t"><b>${esc(e.titulo)}</b><small>${NOME[e.tipo] || e.tipo}${e.tipo === "consulta" ? " · " + (e.modalidade === "online" ? "online" : "presencial") + (e.status === "confirmada" ? " · confirmada" : e.status === "realizada" ? " · realizada" : "") : ""}</small></span><span class="st ${e.status === "realizada" ? "done" : e.status === "confirmada" ? "half" : ""}">${e.status === "realizada" ? "✓" : ""}</span></button>`).join("")}
+    <div class="list">${evSel.map(e => `<button class="it" data-ev="${e.id}" style="--pc:${COR[e.tipo] || "var(--must)"}"><span class="d"><b style="font-size:17px">${e.inicio.slice(11, 16)}</b></span><span class="t"><b>${esc(e.titulo)}</b><small>${NOME[e.tipo] || e.tipo}${e.tipo === "consulta" ? " · " + (e.modalidade === "online" ? "online" : "presencial") + (e.status === "confirmada" ? " · confirmada" : e.status === "realizada" ? " · realizada" : "") : ""}</small></span><span class="st ${e.status === "realizada" ? "done" : e.status === "confirmada" ? "half" : ""}">${e.status === "realizada" ? ic("ok") : ""}</span></button>`).join("")}
       ${m.p.map(postRow).join("")}
       ${!evSel.length && !m.p.length ? `<p class="muted">Dia livre.</p>` : ""}</div>
     <div class="grid2" style="margin-top:14px">
       <button class="btn" id="nc">＋ Consulta</button><button class="btn sec" id="ne">＋ Compromisso</button>
-      <button class="btn sec" id="livres">🗓️ Enviar horários livres</button><button class="btn sec" id="exp">📅 Levar para o Google Agenda</button>
+      <button class="btn sec" id="livres">${ic("agenda")} Enviar horários livres</button><button class="btn sec" id="exp">${ic("agenda")} Levar para o Google Agenda</button>
     </div>
     <div id="ped"></div>
   </div>`;
@@ -74,7 +75,7 @@ function exportar() {
   sheet({ title: "Levar para o Google Agenda", body: `
     <p style="margin-top:8px">Gera um arquivo com seus ${evs.length} próximos compromissos. Ao abrir no celular, eles entram na agenda (Google Agenda ou Calendário do iPhone) com lembrete 30 min antes.</p>
     <label class="ck"><input type="checkbox" id="cp" checked> Incluir os posts do Instagram como lembrete</label>
-    <div class="hint small"><b>Android:</b> toque no arquivo baixado → "Agenda". <b>iPhone:</b> toque no arquivo → "Adicionar tudo". <b>Computador:</b> Google Agenda → ⚙︎ Configurações → Importar e exportar → Importar.</div>
+    <div class="hint small"><b>Android:</b> toque no arquivo baixado → "Agenda". <b>iPhone:</b> toque no arquivo → "Adicionar tudo". <b>Computador:</b> Google Agenda → ${ic("ajustes")} Configurações → Importar e exportar → Importar.</div>
     <p class="small muted">Os nomes das pacientes entram no arquivo. Se preferir, desmarque abaixo.</p>
     <label class="ck"><input type="checkbox" id="an"> Esconder nomes (aparece só "Consulta")</label>`,
     foot: `<button class="btn block" id="go">Baixar arquivo</button>`,
@@ -104,10 +105,10 @@ async function pedidos(el, refresh) {
     if (r) { await cl.marcarPedido(r.dataset.rc, "recusado"); toast("Pedido recusado"); return refresh(); }
     if (!a) return;
     const p = ls.find(x => x.id === a.dataset.ac), k = a.dataset.k;
-    let pac = St.S.pacientes.find(x => x.whatsapp && x.whatsapp.endsWith(p.whatsapp.slice(-8)));
+    const nWa = w => onlyDigits(w).replace(/^55(?=\d{10,11}$)/, ""); let pac = St.S.pacientes.find(x => x.whatsapp && nWa(x.whatsapp) === nWa(p.whatsapp));
     if (!pac) pac = newPatient({ nome: p.nome, whatsapp: p.whatsapp, email: p.email || "" });
     const dur = Number(St.S.consultorio.duracao) || 60; const [h, mi] = k.slice(11).split(":").map(Number); const f = h * 60 + mi + dur;
-    const ev = { id: St.uid("e"), tipo: "consulta", titulo: pac.nome, inicio: k, fim: `${k.slice(0, 10)}T${String(Math.floor(f / 60)).padStart(2, "0")}:${String(f % 60).padStart(2, "0")}`, pacienteId: pac.id, modalidade: p.modalidade || "presencial", link: p.modalidade === "online" ? jitsi() : "", status: "confirmada", valor: Number(String(St.S.consultorio.valor).replace(",", ".")) || 0, pago: false, obs: p.obs || "" };
+    const ev = { id: St.uid("e"), tipo: "consulta", titulo: pac.nome, inicio: k, fim: `${k.slice(0, 10)}T${String(Math.floor(f / 60)).padStart(2, "0")}:${String(f % 60).padStart(2, "0")}`, pacienteId: pac.id, modalidade: p.modalidade || "presencial", link: p.modalidade === "online" ? jitsi() : "", status: "confirmada", valor: parseMoney(St.S.consultorio.valor), pago: false, obs: p.obs || "" };
     St.S.eventos.push(ev); St.save();
     try { await cl.marcarPedido(p.id, "aceito"); } catch (err) {}
     window.open(waLink(pac.whatsapp, confirmMsg(ev, pac)), "_blank", "noopener");

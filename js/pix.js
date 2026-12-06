@@ -17,6 +17,7 @@ export function normKey(chave, tipo) {
   if (tipo === "telefone") { k = k.replace(/\D/g, ""); if (!(k.length >= 12 && k.startsWith("55"))) k = "55" + k; return "+" + k; }
   if (tipo === "cpf" || tipo === "cnpj") return k.replace(/\D/g, "");
   if (tipo === "email") return k.toLowerCase();
+  if (tipo === "aleatoria" || /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(k)) return k.toLowerCase();
   return k;
 }
 

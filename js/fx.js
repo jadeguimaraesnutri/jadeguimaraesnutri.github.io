@@ -38,7 +38,7 @@ export function confete(x = innerWidth / 2, y = innerHeight / 3) {
   if (!c) { c = document.createElement("canvas"); c.id = "fx"; document.body.appendChild(c); }
   const dpr = Math.min(2, devicePixelRatio || 1); c.width = innerWidth * dpr; c.height = innerHeight * dpr; c.style.width = innerWidth + "px"; c.style.height = innerHeight + "px";
   const g = c.getContext("2d"); g.scale(dpr, dpr);
-  const cores = ["#e3a92b", "#c2456b", "#3f7a2e", "#b5651d", "#f3d27a", "#ffffff"];
+  const cores = ["#c6a46a", "#e9d3a1", "#a7834a", "#16110e", "#f6f1e9", "#ffffff"];
   const ps = Array.from({ length: 90 }, () => ({ x, y, vx: (Math.random() - .5) * 11, vy: -Math.random() * 11 - 3, r: Math.random() * 6 + 3, a: Math.random() * 6, va: (Math.random() - .5) * .4, cor: cores[Math.random() * cores.length | 0], f: Math.random() < .5 }));
   const t0 = performance.now();
   const loop = t => {

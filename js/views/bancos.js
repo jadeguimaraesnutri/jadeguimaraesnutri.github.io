@@ -1,6 +1,7 @@
 import * as St from "../store.js";
 import { esc, $, sheet, closeSheet, toast, download, term } from "../ui.js";
 import { blobSet } from "../db.js";
+import { ic } from "../icons.js";
 
 const LINKS = [
   ["Pexels", "https://www.pexels.com/pt-br/", "Fotos e vídeos lindos, grátis, sem precisar dar crédito."],
@@ -25,7 +26,7 @@ export function render(root) {
       <div id="rs" class="imgs"></div><p class="small muted" id="cr"></p>`
     : `<div class="card"><h3>Buscar sem sair do app</h3><p>Com uma chave grátis do Pexels ou Pixabay, você busca e guarda vídeos direto aqui, prontos para o editor.</p><a class="btn block" href="#/integracoes/pexels">Configurar em 2 minutos</a></div>`}
     <h2>Sites grátis</h2>
-    <div class="list">${LINKS.map(([n, u, d]) => `<a class="it" href="${u}" target="_blank" rel="noopener" style="grid-template-columns:1fr auto"><span class="t"><b>${n}</b><small>${d}</small></span><span>↗</span></a>`).join("")}</div>
+    <div class="list">${LINKS.map(([n, u, d]) => `<a class="it" href="${u}" target="_blank" rel="noopener" style="grid-template-columns:1fr auto"><span class="t"><b>${n}</b><small>${d}</small></span><span>${ic("externo")}</span></a>`).join("")}</div>
     <div class="hint small"><b>Regra de ouro:</b> use imagens de banco para ilustrar (comida, feira, mãos, natureza), mas mostre o seu rosto pelo menos em parte do vídeo. É você que gera confiança.</div>
   </div>`;
   if (!has) return;
@@ -58,7 +59,7 @@ async function search(el, cr) {
         : (j.hits || []).map(p => ({ thumb: p.webformatURL, url: p.largeImageURL, autor: p.user, pagina: p.pageURL }));
       cr.innerHTML = `Imagens do <a href="https://pixabay.com" target="_blank" rel="noopener">Pixabay</a>`;
     }
-    el.innerHTML = res.map((x, i) => `<button data-r="${i}" aria-label="Ver ${x.video ? "vídeo" : "foto"}"><img loading="lazy" src="${esc(x.thumb)}" alt="">${x.video ? `<span class="v">▶ ${x.dur}s</span>` : ""}</button>`).join("") || `<p class="muted">Nada encontrado. Tente outra palavra (às vezes em inglês funciona melhor: "salad", "market").</p>`;
+    el.innerHTML = res.map((x, i) => `<button data-r="${i}" aria-label="Ver ${x.video ? "vídeo" : "foto"}"><img loading="lazy" src="${esc(x.thumb)}" alt="">${x.video ? `<span class="v">${ic("play")} ${x.dur}s</span>` : ""}</button>`).join("") || `<p class="muted">Nada encontrado. Tente outra palavra (às vezes em inglês funciona melhor: "salad", "market").</p>`;
   } catch (e) { el.innerHTML = `<div class="warnbox">${esc(e.message || "Não consegui buscar agora. Confira a internet.")}</div>`; }
 }
 

@@ -1,5 +1,6 @@
 import * as St from "../store.js";
 import { esc, $, copy } from "../ui.js";
+import { ic } from "../icons.js";
 
 const CURSOS = [
   ["Inteligência Artificial Generativa (ENAP)", "https://www.escolavirtual.gov.br/curso/1091", "Grátis, com certificado, cerca de 2 h. O que é IA generativa e como ela cria textos e imagens."],
@@ -39,7 +40,7 @@ export function render(root) {
     <h2>Trilha de 4 semanas: IA na nutrição</h2>
     ${TRILHA.map(([t, d], i) => `<label class="ck" style="align-items:flex-start"><input type="checkbox" data-tr="${i}" ${L[i] ? "checked" : ""}><span><b>${t}</b><br><span class="small">${d}</span></span></label>`).join("")}
     <h2>Cursos e leituras</h2>
-    <div class="list">${CURSOS.map(([n, u, d]) => `<a class="it" href="${u}" target="_blank" rel="noopener" style="grid-template-columns:1fr auto"><span class="t"><b>${n}</b><small>${d}</small></span><span>↗</span></a>`).join("")}</div>
+    <div class="list">${CURSOS.map(([n, u, d]) => `<a class="it" href="${u}" target="_blank" rel="noopener" style="grid-template-columns:1fr auto"><span class="t"><b>${n}</b><small>${d}</small></span><span>${ic("externo")}</span></a>`).join("")}</div>
     <h2>Prompts prontos</h2>
     <div class="list">${PROMPTS.map(([n, p], i) => `<button class="it" data-pr="${i}" style="grid-template-columns:1fr auto"><span class="t"><b>${n}</b><small>${esc(p.slice(0, 90))}…</small></span><span>Copiar</span></button>`).join("")}</div>
     <h2>Quando vale pagar?</h2>
@@ -49,7 +50,7 @@ export function render(root) {
     <div class="card"><p>O app é feito com HTML, CSS e JavaScript, sem nada pago, e o código fica guardado no GitHub. Para aprender a mudar algo:</p>
       <p>1. Abra o arquivo que quer mudar no GitHub (ex.: os textos ficam em <b>js/views</b>).</p>
       <p>2. Copie o trecho e peça ao Claude ou ChatGPT: <i>"Sou iniciante. Me explique linha por linha o que este código faz e como mudar X sem quebrar nada."</i></p>
-      <p>3. Edite no próprio GitHub (lápis ✏️) e salve ("Commit changes"). Em 1 a 2 minutos o app atualiza sozinho.</p>
+      <p>3. Edite no próprio GitHub (lápis ${ic("lapis")}) e salve ("Commit changes"). Em 1 a 2 minutos o app atualiza sozinho.</p>
       <p>4. Antes de mexer, faça a cópia de segurança dos seus dados (Manutenção). Seus dados não ficam no GitHub, só no celular.</p>
       <p class="small muted">Curso grátis para começar: "HTML e CSS" e "JavaScript" no ${'<a href="https://www.freecodecamp.org/portuguese/learn/" target="_blank" rel="noopener">freeCodeCamp em português</a>'}.</p></div>
   </div>`;

@@ -3,6 +3,7 @@ import * as St from "../store.js";
 import { esc, $, $$, sheet, swapSheet, closeSheet, toast, ask, copy, field, select, formData, download, shareFile } from "../ui.js";
 import { blobGet, blobSet } from "../db.js";
 import * as E from "../editor-core.js";
+import { ic } from "../icons.js";
 
 const ED = () => St.S.editor;
 const urls = new Map(), thumbs = new Map();
@@ -42,15 +43,15 @@ function home(root) {
   <div class="wrap">
     <button class="btn block" id="novo">＋ Novo vídeo</button>
     <div class="card">${lib ? `<div class="row"><div class="sp"><h3 style="margin:0">Edição automática</h3><p class="small muted" style="margin:4px 0 0">O app corta os silêncios, coloca o texto do roteiro e as legendas no seu estilo. Você revisa antes de exportar.</p></div></div>
-        <label class="ck"><input type="checkbox" id="auto" ${S.auto ? "checked" : ""}> Ligar modo automático</label>${S.auto ? `<button class="btn ok block" id="autogo">✨ Fazer edição automática</button>` : ""}` :
-      `<h3 style="margin:0">Edição automática 🔒</h3><p class="small" style="margin:6px 0">Libera depois de ${5} edições feitas por você, para o app aprender o seu estilo.</p><div class="bar"><i style="width:${n / 5 * 100}%"></i></div><p class="small muted" style="margin:6px 0 0">${n} de 5 edições</p>`}</div>
+        <label class="ck"><input type="checkbox" id="auto" ${S.auto ? "checked" : ""}> Ligar modo automático</label>${S.auto ? `<button class="btn ok block" id="autogo">${ic("brilho")} Fazer edição automática</button>` : ""}` :
+      `<h3 style="margin:0">Edição automática ${ic("cadeado")}</h3><p class="small" style="margin:6px 0">Libera depois de ${5} edições feitas por você, para o app aprender o seu estilo.</p><div class="bar"><i style="width:${n / 5 * 100}%"></i></div><p class="small muted" style="margin:6px 0 0">${n} de 5 edições</p>`}</div>
     <h2>Rascunhos</h2>
-    <div class="list">${proj.map(p => `<div class="it" style="grid-template-columns:1fr auto"><a href="#/editor/p/${encodeURIComponent(p.id)}" class="t" style="color:inherit;text-decoration:none"><b>${esc(p.nome)}</b><small>${p.clips.length} trecho${p.clips.length === 1 ? "" : "s"} · ${fmtT(E.totalDur(p))} · ${new Date(p.atualizado || p.criado).toLocaleDateString("pt-BR")}${p.exportado ? " · exportado ✓" : ""}</small></a><button class="btn sec sm" data-delp="${p.id}" aria-label="Apagar rascunho">✕</button></div>`).join("") || `<p class="muted">Nenhum rascunho. Tudo que você editar fica guardado aqui sozinho.</p>`}</div>
+    <div class="list">${proj.map(p => `<div class="it" style="grid-template-columns:1fr auto"><a href="#/editor/p/${encodeURIComponent(p.id)}" class="t" style="color:inherit;text-decoration:none"><b>${esc(p.nome)}</b><small>${p.clips.length} trecho${p.clips.length === 1 ? "" : "s"} · ${fmtT(E.totalDur(p))} · ${new Date(p.atualizado || p.criado).toLocaleDateString("pt-BR")}${p.exportado ? " · exportado" : ""}</small></a><button class="btn sec sm" data-delp="${p.id}" aria-label="Apagar rascunho">${ic("fechar")}</button></div>`).join("") || `<p class="muted">Nenhum rascunho. Tudo que você editar fica guardado aqui sozinho.</p>`}</div>
     <h2>Vídeos e imagens guardados</h2>
     <p class="small muted">${vids.length} arquivo${vids.length === 1 ? "" : "s"} · ${fmtMB(tot)} no celular${tot > 300 * 1048576 ? ` · <b style="color:var(--red)">ocupando bastante espaço: apague o que já postou</b>` : ""}</p>
-    <div class="list">${vids.map(v => `<button class="it" data-vid="${v.id}" style="grid-template-columns:1fr auto"><span class="t"><b>${isImg(v.tipo) ? "🖼️" : v.final ? "✅" : "🎥"} ${esc(v.nome)}</b><small>${new Date(v.criado).toLocaleDateString("pt-BR")} · ${fmtMB(v.tam || 0)}</small></span><span>›</span></button>`).join("") || `<p class="muted">Grave pelo botão 🎥 de um post, ou adicione da galeria.</p>`}</div>
+    <div class="list">${vids.map(v => `<button class="it" data-vid="${v.id}" style="grid-template-columns:1fr auto"><span class="t"><b>${isImg(v.tipo) ? ic("imagem") : v.final ? ic("ok") : ic("camera")} ${esc(v.nome)}</b><small>${new Date(v.criado).toLocaleDateString("pt-BR")} · ${fmtMB(v.tam || 0)}</small></span><span>›</span></button>`).join("") || `<p class="muted">Grave pelo botão ${ic("camera")} de um post, ou adicione da galeria.</p>`}</div>
     <h2>Modelos</h2>
-    <div class="list">${modelos().map(m => `<div class="it" style="grid-template-columns:1fr auto"><span class="t"><b>${esc(m.nome)}</b><small>${esc(m.desc || "Seu modelo")}</small></span>${m.builtin ? "" : `<button class="btn sec sm" data-delm="${m.id}" aria-label="Apagar modelo">✕</button>`}</div>`).join("")}</div>
+    <div class="list">${modelos().map(m => `<div class="it" style="grid-template-columns:1fr auto"><span class="t"><b>${esc(m.nome)}</b><small>${esc(m.desc || "Seu modelo")}</small></span>${m.builtin ? "" : `<button class="btn sec sm" data-delm="${m.id}" aria-label="Apagar modelo">${ic("fechar")}</button>`}</div>`).join("")}</div>
   </div>`;
   $("#novo", root).onclick = () => novoSheet();
   const a = $("#auto", root); if (a) a.onchange = () => { S.auto = a.checked; St.save(); home(root); };
@@ -86,8 +87,8 @@ async function salvarCelular(b, nome) {
 // ---------- novo projeto ----------
 function novoSheet() {
   sheet({ title: "Novo vídeo", body: `<div class="list" style="margin-top:8px">
-    <button class="it" data-o="gal" style="grid-template-columns:40px 1fr"><span style="font-size:26px">📱</span><span class="t"><b>Da galeria do celular</b><small>Vídeos e fotos que você já tem</small></span></button>
-    <button class="it" data-o="guard" style="grid-template-columns:40px 1fr"><span style="font-size:26px">🎥</span><span class="t"><b>Das gravações do app</b><small>Gravados pelo teleprompter ou vindos dos bancos de imagens</small></span></button></div>
+    <button class="it" data-o="gal" style="grid-template-columns:40px 1fr"><span style="font-size:26px">${ic("celular")}</span><span class="t"><b>Da galeria do celular</b><small>Vídeos e fotos que você já tem</small></span></button>
+    <button class="it" data-o="guard" style="grid-template-columns:40px 1fr"><span style="font-size:26px">${ic("camera")}</span><span class="t"><b>Das gravações do app</b><small>Gravados pelo teleprompter ou vindos dos bancos de imagens</small></span></button></div>
     ${select("modelo", "Começar com um modelo (opcional)", "", [["", "Sem modelo"], ...modelos().map(m => [m.id, m.nome])])}
     <input type="file" id="fi" accept="video/*,image/*" multiple hidden>`,
     onMount: el => {
@@ -100,12 +101,13 @@ function novoSheet() {
 }
 function escolherVideo(titulo, cb, swap = false, fechar = false) {
   const vs = [...ED().videos].sort((a, b) => (b.criado || "").localeCompare(a.criado || ""));
-  (swap ? swapSheet : sheet)({ title: titulo, body: vs.length ? `<div class="list" style="margin-top:8px">${vs.map(v => `<button class="it" data-v="${v.id}" style="grid-template-columns:1fr auto"><span class="t"><b>${isImg(v.tipo) ? "🖼️" : "🎥"} ${esc(v.nome)}</b><small>${new Date(v.criado).toLocaleDateString("pt-BR")}</small></span><span>›</span></button>`).join("")}</div>` : `<p style="margin-top:10px">Nenhum vídeo guardado ainda. Grave pelo botão 🎥 de um post ou adicione da galeria.</p>`,
+  (swap ? swapSheet : sheet)({ title: titulo, body: vs.length ? `<div class="list" style="margin-top:8px">${vs.map(v => `<button class="it" data-v="${v.id}" style="grid-template-columns:1fr auto"><span class="t"><b>${isImg(v.tipo) ? ic("imagem") : ic("camera")} ${esc(v.nome)}</b><small>${new Date(v.criado).toLocaleDateString("pt-BR")}</small></span><span>›</span></button>`).join("")}</div>` : `<p style="margin-top:10px">Nenhum vídeo guardado ainda. Grave pelo botão ${ic("camera")} de um post ou adicione da galeria.</p>`,
     onMount: el => { el.onclick = e => { const b = e.target.closest("[data-v]"); if (!b) return; if (fechar) closeSheet(); else toast("Preparando…"); cb(St.byId(ED().videos, b.dataset.v)); }; } });
 }
 
 async function guardarArquivo(f, nome) {
-  const id = St.uid("v"); await blobSet(id, f);
+  const id = St.uid("v");
+  try { await blobSet(id, f); } catch (e) { St.avisarErro(e); throw e; }
   const meta = { id, nome: nome || f.name || "Arquivo", criado: St.nowISO(), postId: null, tipo: f.type, tam: f.size };
   ED().videos.push(meta); St.save(); return meta;
 }
@@ -139,8 +141,8 @@ async function novoDoPost(root, postId) {
     return;
   }
   root.innerHTML = `<div class="top"><div class="wrap"><a href="#/editor" style="color:var(--cocoa)">‹ Editor</a><h1 style="margin-top:6px">${esc(post ? post.t : "Novo vídeo")}</h1></div></div>
-    <div class="wrap"><div class="card"><p>Este post ainda não tem vídeo gravado. Escolha os vídeos ou fotos da galeria para montar.</p><button class="btn block" id="gal">📱 Escolher da galeria</button><input type="file" id="fi" accept="video/*,image/*" multiple hidden></div>
-    <p class="small muted">Dica: grave pelo botão "🎥 Gravar com teleprompter" dentro do post, que o vídeo já chega aqui sozinho.</p></div>`;
+    <div class="wrap"><div class="card"><p>Este post ainda não tem vídeo gravado. Escolha os vídeos ou fotos da galeria para montar.</p><button class="btn block" id="gal">${ic("celular")} Escolher da galeria</button><input type="file" id="fi" accept="video/*,image/*" multiple hidden></div>
+    <p class="small muted">Dica: grave pelo botão "${ic("camera")} Gravar com teleprompter" dentro do post, que o vídeo já chega aqui sozinho.</p></div>`;
   const fi = $("#fi", root); $("#gal", root).onclick = () => fi.click();
   fi.onchange = async () => { const fs = [...fi.files]; if (!fs.length) return; const p = await novoProjeto({ nome: post ? post.t : "Vídeo", postId: post ? postId : null, files: fs }); if (p) { if (post) textosRoteiro(p, true); location.replace("#/editor/p/" + p.id); } };
 }
@@ -269,9 +271,9 @@ function editorView(root, p) {
   const at = tt => { const st = starts(); for (let i = p.clips.length - 1; i >= 0; i--) if (tt >= st[i] - 1e-6) return { i, c: p.clips[i], local: tt - st[i], start: st[i] }; return { i: 0, c: p.clips[0], local: 0, start: 0 }; };
 
   root.innerHTML = `<div class="wrap" style="padding-top:max(10px,env(safe-area-inset-top))">
-    <div class="row"><a class="btn sec sm" href="#/editor">‹ Sair</a><button class="sp" id="nome" style="border:0;background:none;font-weight:700;text-align:left;font-size:16px;cursor:pointer;color:inherit">${esc(p.nome)} ✏️</button><button class="btn sm" id="exp">Exportar</button></div>
+    <div class="row"><a class="btn sec sm" href="#/editor">‹ Sair</a><button class="sp" id="nome" style="border:0;background:none;font-weight:700;text-align:left;font-size:16px;cursor:pointer;color:inherit">${esc(p.nome)} ${ic("lapis")}</button><button class="btn sm" id="exp">Exportar</button></div>
     <div class="prev" id="pv" style="margin-top:10px"><video playsinline preload="auto"></video><img alt="" hidden><div id="ov"></div></div>
-    <div class="row" style="margin-top:8px"><button class="btn sec sm" id="play" aria-label="Tocar">▶</button><input type="range" id="scr" min="0" step="0.05" style="flex:1"><span class="small" id="tm" style="min-width:86px;text-align:right">0:00</span></div>
+    <div class="row" style="margin-top:8px"><button class="btn sec sm" id="play" aria-label="Tocar">${ic("play")}</button><input type="range" id="scr" min="0" step="0.05" style="flex:1"><span class="small" id="tm" style="min-width:86px;text-align:right">0:00</span></div>
     <div class="tl" id="tl"></div>
     <div id="tools"></div>
     <div class="seg wrapseg" style="margin-top:12px">${[["textos", "Textos"], ["legendas", "Legendas"], ["musica", "Música"], ["estilo", "Estilo"], ["dicas", "Dicas"]].map(([k, l]) => `<button data-aba="${k}">${l}</button>`).join("")}</div>
@@ -306,7 +308,7 @@ function editorView(root, p) {
     const pw = $("#pv", root).clientWidth || 300;
     ov.innerHTML = T.map(x => `<div class="ovt" style="top:${Y[x.pos] || "74%"};font-size:${Math.round((x.tam || 64) / 1080 * pw)}px"><span style="background:rgba(0,0,0,.45);padding:.1em .35em;border-radius:.3em;box-decoration-break:clone;-webkit-box-decoration-break:clone">${esc(x.txt).replace(/\n/g, "<br>")}</span></div>`).join("");
   }
-  function ui() { const T = E.totalDur(p); scr.max = T.toFixed(2); scr.value = t; $("#tm", root).textContent = `${fmtT(t)} / ${fmtT(T)}`; $("#play", root).textContent = playing ? "❚❚" : "▶"; }
+  function ui() { const T = E.totalDur(p); scr.max = T.toFixed(2); scr.value = t; $("#tm", root).textContent = `${fmtT(t)} / ${fmtT(T)}`; $("#play", root).innerHTML = playing ? ic("pausa") : ic("play"); }
   function loop(ts) {
     if (!playing) return;
     const dt = lastTs ? (ts - lastTs) / 1000 : 0; lastTs = ts;
@@ -331,7 +333,7 @@ function editorView(root, p) {
   // ---- linha do tempo ----
   async function timeline() {
     const st = starts();
-    $("#tl", root).innerHTML = p.clips.map((c, i) => `<div class="clip ${c.id === sel ? "sel" : ""}" data-c="${c.id}" role="button" tabindex="0"><img alt="" data-th="${c.blobId}" src="${(c.tipo === "image" ? urls.get(c.blobId) : thumbs.get(c.blobId)) || ""}"><div>${i + 1}. ${fmtT(E.clipDur(c))}${c.muted && c.tipo === "video" ? " 🔇" : c.tipo === "image" ? " 🖼️" : ""}</div><small class="muted">em ${fmtT(st[i])}</small></div>`).join("") +
+    $("#tl", root).innerHTML = p.clips.map((c, i) => `<div class="clip ${c.id === sel ? "sel" : ""}" data-c="${c.id}" role="button" tabindex="0"><img alt="" data-th="${c.blobId}" src="${(c.tipo === "image" ? urls.get(c.blobId) : thumbs.get(c.blobId)) || ""}"><div>${i + 1}. ${fmtT(E.clipDur(c))}${c.muted && c.tipo === "video" ? ic("mudo") : c.tipo === "image" ? ic("imagem") : ""}</div><small class="muted">em ${fmtT(st[i])}</small></div>`).join("") +
       `<button class="clip" id="addc" style="display:grid;place-items:center;font-size:15px;font-weight:700;min-height:180px">＋<br>Adicionar</button>`;
     for (const c of p.clips) if (c.tipo === "image" ? !urls.has(c.blobId) : !thumbs.has(c.blobId)) {
       const u = await urlOf(c.blobId); const im = c.tipo === "image" ? u : await E.thumb(u); if (c.tipo !== "image") thumbs.set(c.blobId, im);
@@ -343,9 +345,9 @@ function editorView(root, p) {
     if (!c) { el.innerHTML = p.clips.length ? "" : `<div class="hint">Toque em ＋ Adicionar para colocar vídeos ou fotos.</div>`; return; }
     const i = p.clips.indexOf(c);
     el.innerHTML = `<div class="card" style="margin:6px 0"><div class="row wrapr">
-      <button class="btn sec sm" data-t="esq" ${i === 0 ? "disabled" : ""} aria-label="Mover para a esquerda">←</button><button class="btn sec sm" data-t="dir" ${i === p.clips.length - 1 ? "disabled" : ""} aria-label="Mover para a direita">→</button>
-      <button class="btn sec sm" data-t="div">✂︎ Dividir aqui</button><button class="btn sec sm" data-t="dup">⧉ Duplicar</button>
-      ${c.tipo === "video" ? `<button class="btn sec sm" data-t="som">${c.muted ? "🔈 Ligar som" : "🔇 Tirar som"}</button>` : ""}<button class="btn sec sm" data-t="del" style="color:var(--red)">🗑 Tirar</button></div>
+      <button class="btn sec sm" data-t="esq" ${i === 0 ? "disabled" : ""} aria-label="Mover para a esquerda">${ic("voltar")}</button><button class="btn sec sm" data-t="dir" ${i === p.clips.length - 1 ? "disabled" : ""} aria-label="Mover para a direita">${ic("avancar")}</button>
+      <button class="btn sec sm" data-t="div">${ic("editar_video")} Dividir aqui</button><button class="btn sec sm" data-t="dup">${ic("duplicar")} Duplicar</button>
+      ${c.tipo === "video" ? `<button class="btn sec sm" data-t="som">${c.muted ? ic("som") + " Ligar som" : ic("mudo") + " Tirar som"}</button>` : ""}<button class="btn sec sm" data-t="del" style="color:var(--red)">${ic("lixo")} Tirar</button></div>
       ${c.tipo === "video" ? `<label>Começa em <b id="vi">${fmtT(c.ini)}</b></label><input type="range" data-r="ini" min="0" max="${c.src}" step="0.05" value="${c.ini}">
         <label>Termina em <b id="vf">${fmtT(c.fim)}</b></label><input type="range" data-r="fim" min="0" max="${c.src}" step="0.05" value="${c.fim}">` :
         `<label>Duração da foto: <b id="vf">${fmtT(E.clipDur(c))}</b></label><input type="range" data-r="dur" min="0.5" max="10" step="0.5" value="${E.clipDur(c)}">`}</div>`;
@@ -370,11 +372,11 @@ function editorView(root, p) {
     const el = $("#pn", root), T = E.totalDur(p);
     if (aba === "textos") el.innerHTML = `<div class="grid2"><button class="btn sm" data-p="addtxt">＋ Texto aqui (${fmtT(t)})</button>${p.postId ? `<button class="btn sec sm" data-p="roteiro">Usar texto do roteiro</button>` : ""}</div>
       <div class="list">${p.textos.slice().sort((a, b) => a.ini - b.ini).map(x => `<button class="it" data-tx="${x.id}" style="grid-template-columns:auto 1fr auto"><span class="pill o">${fmtT(x.ini)}–${fmtT(x.fim)}</span><span class="t"><b>${esc(x.txt)}</b><small>${{ top: "em cima", mid: "no meio", bottom: "embaixo" }[x.pos]}</small></span><span>›</span></button>`).join("") || `<p class="muted small">Textos aparecem por cima do vídeo. O primeiro deve ser o gancho, nos 3 primeiros segundos.</p>`}</div>`;
-    if (aba === "legendas") el.innerHTML = `<div class="grid2"><button class="btn sm" data-p="ia">✨ Legendas automáticas</button>${p.postId ? `<button class="btn sec sm" data-p="legrot">Usar a fala do roteiro</button>` : ""}</div>
+    if (aba === "legendas") el.innerHTML = `<div class="grid2"><button class="btn sm" data-p="ia">${ic("brilho")} Legendas automáticas</button>${p.postId ? `<button class="btn sec sm" data-p="legrot">Usar a fala do roteiro</button>` : ""}</div>
       ${select("posLegenda", "Posição das legendas", p.posLegenda || "bottom", [["bottom", "Embaixo"], ["mid", "No meio"], ["top", "Em cima"]])}
-      <div class="list">${(p.legendas || []).map((x, i) => `<div class="row" style="margin:6px 0"><button class="pill o" data-lt="${i}" title="Ir para esse ponto">${fmtT(x.ini)}</button><input data-lg="${i}" value="${esc(x.txt)}" style="flex:1"><button class="btn sec sm" data-ld="${i}" aria-label="Apagar legenda">✕</button></div>`).join("") || `<p class="muted small">85% das pessoas assistem sem som: legenda faz muita diferença.</p>`}</div>
+      <div class="list">${(p.legendas || []).map((x, i) => `<div class="row" style="margin:6px 0"><button class="pill o" data-lt="${i}" title="Ir para esse ponto">${fmtT(x.ini)}</button><input data-lg="${i}" value="${esc(x.txt)}" style="flex:1"><button class="btn sec sm" data-ld="${i}" aria-label="Apagar legenda">${ic("fechar")}</button></div>`).join("") || `<p class="muted small">85% das pessoas assistem sem som: legenda faz muita diferença.</p>`}</div>
       ${(p.legendas || []).length ? `<button class="btn sec sm" data-p="limparleg" style="color:var(--red)">Apagar todas</button>` : ""}`;
-    if (aba === "musica") el.innerHTML = p.musica ? `<div class="card line"><b>🎵 ${esc(p.musica.nome || "Música")}</b>
+    if (aba === "musica") el.innerHTML = p.musica ? `<div class="card line"><b>${ic("musica")} ${esc(p.musica.nome || "Música")}</b>
         <label>Volume da música: <b id="vm">${Math.round((p.musica.vol ?? 0.25) * 100)}%</b></label><input type="range" data-m="vol" min="0" max="1" step="0.05" value="${p.musica.vol ?? 0.25}">
         <div class="row"><button class="btn sec sm" data-p="trocam">Trocar</button><button class="btn sec sm" data-p="tiram" style="color:var(--red)">Tirar música</button></div></div>` :
       `<button class="btn block" data-p="addm">＋ Escolher música do celular</button>
@@ -383,7 +385,7 @@ function editorView(root, p) {
       <label>Volume da sua voz: <b id="vv">${Math.round((p.volVoz ?? 1) * 100)}%</b></label><input type="range" data-m="voz" min="0" max="2" step="0.05" value="${p.volVoz ?? 1}">
       ${select("modelo", "Aplicar um modelo", "", [["", "Escolha…"], ...modelos().map(m => [m.id, m.nome])])}
       <div class="row wrapr" style="margin-top:10px"><button class="btn sec sm" data-p="salvarmod">Salvar como modelo</button><button class="btn sec sm" data-p="renomear">Renomear</button></div>`;
-    if (aba === "dicas") { const d = dicas(p); el.innerHTML = d.length ? `<div class="list">${d.map(x => `<div class="hint small" style="margin:6px 0">${x}</div>`).join("")}</div>` : `<div class="hint">Está ótimo! Pode exportar 🎉</div>`; }
+    if (aba === "dicas") { const d = dicas(p); el.innerHTML = d.length ? `<div class="list">${d.map(x => `<div class="hint small" style="margin:6px 0">${x}</div>`).join("")}</div>` : `<div class="hint">Está ótimo! Pode exportar</div>`; }
   }
   root.addEventListener("input", e => {
     const m = e.target.dataset.m, lg = e.target.dataset.lg;
@@ -412,7 +414,7 @@ function editorView(root, p) {
 
   root.onclick = async e => {
     const cl = e.target.closest("[data-c]"); if (cl) { sel = cl.dataset.c; const st = starts()[p.clips.findIndex(c => c.id === sel)]; pause(); await show(st); timeline(); tools(); return; }
-    if (e.target.closest("#addc")) { return sheet({ title: "Adicionar", body: `<div class="list" style="margin-top:8px"><button class="it" data-ad="gal" style="grid-template-columns:1fr"><span class="t"><b>📱 Da galeria</b></span></button><button class="it" data-ad="guard" style="grid-template-columns:1fr"><span class="t"><b>🎥 Guardados no app (gravações e bancos de imagens)</b></span></button><a class="it" href="#/bancos" style="grid-template-columns:1fr"><span class="t"><b>🔎 Buscar nos bancos de imagens</b><small>O que você escolher lá aparece em "Guardados"</small></span></a></div>`,
+    if (e.target.closest("#addc")) { return sheet({ title: "Adicionar", body: `<div class="list" style="margin-top:8px"><button class="it" data-ad="gal" style="grid-template-columns:1fr"><span class="t"><b>${ic("celular")} Da galeria</b></span></button><button class="it" data-ad="guard" style="grid-template-columns:1fr"><span class="t"><b>${ic("camera")} Guardados no app (gravações e bancos de imagens)</b></span></button><a class="it" href="#/bancos" style="grid-template-columns:1fr"><span class="t"><b>${ic("buscar")} Buscar nos bancos de imagens</b><small>O que você escolher lá aparece em "Guardados"</small></span></a></div>`,
       onMount: el => { el.onclick = ev => { const o = ev.target.closest("[data-ad]"); if (!o) return; if (o.dataset.ad === "gal") { closeSheet(); fi.click(); } else escolherVideo("Guardados", addGuardado, true, true); }; } }); }
     const tb = e.target.closest("[data-t]"); if (tb) {
       const c = St.byId(p.clips, sel), i = p.clips.indexOf(c); if (!c) return;
@@ -451,7 +453,7 @@ function editorView(root, p) {
     if (a === "salvarmod") salvarModelo(p);
     if (a === "renomear") renomear();
   };
-  function renomear() { sheet({ title: "Nome do vídeo", body: field("nome", "Nome", p.nome), foot: `<button class="btn block" id="ok">Salvar</button>`, onMount: el => { $("#ok", el).onclick = () => { p.nome = formData(el).nome || p.nome; save(); closeSheet(); $("#nome", root).textContent = p.nome + " ✏️"; }; } }); }
+  function renomear() { sheet({ title: "Nome do vídeo", body: field("nome", "Nome", p.nome), foot: `<button class="btn block" id="ok">Salvar</button>`, onMount: el => { $("#ok", el).onclick = () => { p.nome = formData(el).nome || p.nome; save(); closeSheet(); $("#nome", root).innerHTML = esc(p.nome) + " " + ic("lapis"); }; } }); }
   $("#nome", root).onclick = renomear;
   $("#exp", root).onclick = () => { pause(); exportar(p); };
 
@@ -462,15 +464,15 @@ function editorView(root, p) {
 // ---------- dicas ----------
 function dicas(p) {
   const out = [], T = E.totalDur(p);
-  if (!p.textos.some(x => x.ini < 1 && x.fim >= 2)) out.push("📌 Coloque o <b>gancho escrito na tela</b> nos 3 primeiros segundos: muita gente decide em 1 segundo se continua assistindo.");
-  if (T > 90) out.push(`✂️ O vídeo tem ${fmtT(T)}. Reels de <b>até 60–90 segundos</b> costumam ser assistidos até o fim. Tente cortar as partes repetidas.`);
-  if (T < 5 && T > 0) out.push("⏱️ Vídeo muito curto. Entre 15 e 45 segundos costuma funcionar bem para dicas.");
-  if (!(p.legendas || []).length && p.clips.some(c => c.tipo === "video" && !c.muted)) out.push("💬 Sem legendas ainda. A maioria assiste <b>sem som</b>: use \"Legendas automáticas\".");
+  if (!p.textos.some(x => x.ini < 1 && x.fim >= 2)) out.push("Coloque o <b>gancho escrito na tela</b> nos 3 primeiros segundos: muita gente decide em 1 segundo se continua assistindo.");
+  if (T > 90) out.push(`${ic("editar_video")} O vídeo tem ${fmtT(T)}. Reels de <b>até 60–90 segundos</b> costumam ser assistidos até o fim. Tente cortar as partes repetidas.`);
+  if (T < 5 && T > 0) out.push("Vídeo muito curto. Entre 15 e 45 segundos costuma funcionar bem para dicas.");
+  if (!(p.legendas || []).length && p.clips.some(c => c.tipo === "video" && !c.muted)) out.push("Sem legendas ainda. A maioria assiste <b>sem som</b>: use \"Legendas automáticas\".");
   const longos = p.clips.filter(c => c.tipo === "video" && E.clipDur(c) > 6).length;
-  if (longos && p.clips.length < 3) out.push("🎞️ Trechos longos sem corte cansam. Use <b>✂︎ Dividir</b> e coloque imagens de apoio (feira, comida, mãos cozinhando) dos <a href=\"#/bancos\">bancos de imagens</a> entre as falas.");
-  if (p.musica && (p.musica.vol ?? 0.25) > 0.45 && (p.volVoz ?? 1) > 0.3) out.push("🎵 A música está alta. Deixe em <b>15–30%</b> para sua voz ficar clara.");
-  if (p.textos.some(x => x.txt.length > 90)) out.push("🔤 Tem texto muito longo na tela. Prefira frases curtas (até 8 palavras).");
-  if (p.textos.some(x => x.fim > T + 0.2)) out.push("⚠️ Algum texto termina depois do fim do vídeo. Ajuste o tempo dele.");
+  if (longos && p.clips.length < 3) out.push("Trechos longos sem corte cansam. Use <b>Dividir aqui</b> e coloque imagens de apoio (feira, comida, mãos cozinhando) dos <a href=\"#/bancos\">bancos de imagens</a> entre as falas.");
+  if (p.musica && (p.musica.vol ?? 0.25) > 0.45 && (p.volVoz ?? 1) > 0.3) out.push("A música está alta. Deixe em <b>15–30%</b> para sua voz ficar clara.");
+  if (p.textos.some(x => x.txt.length > 90)) out.push("Tem texto muito longo na tela. Prefira frases curtas (até 8 palavras).");
+  if (p.textos.some(x => x.fim > T + 0.2)) out.push("Algum texto termina depois do fim do vídeo. Ajuste o tempo dele.");
   return out;
 }
 
@@ -488,6 +490,7 @@ async function exportar(p) {
     go.disabled = true; go.textContent = "Exportando…"; $("#xp").hidden = false;
     let lock = null; try { lock = await navigator.wakeLock?.request("screen"); } catch (e) {}
     const step = (txt, f) => { const a = $("#xs"), b = $("#xb"), c = $("#xpct"); if (a) a.textContent = txt; if (b) b.style.width = Math.round(f * 100) + "%"; if (c) c.textContent = Math.round(f * 100) + "%"; };
+    St.busy(1);
     try {
       step("Carregando o editor (na primeira vez baixa uns 30 MB)…", 0.01);
       await E.load();
@@ -500,8 +503,8 @@ async function exportar(p) {
       aprenderEstilo(p); p.exportado = St.nowISO(); St.save();
       const u = url(blob, id); const n = ED().exportsManuais;
       s.update(`<div class="prev" style="margin-top:8px"><video src="${u}" controls playsinline></video></div>
-        <p style="text-align:center"><b>Vídeo pronto! 🎉</b> ${fmtMB(blob.size)}</p>
-        ${!p.auto && n <= 5 ? `<p class="small muted" style="text-align:center">${n >= 5 ? "Você liberou a edição automática! ✨" : `${n} de 5 edições para liberar a edição automática.`}</p>` : ""}`,
+        <p style="text-align:center"><b>Vídeo pronto!</b> ${fmtMB(blob.size)}</p>
+        ${!p.auto && n <= 5 ? `<p class="small muted" style="text-align:center">${n >= 5 ? "Você liberou a edição automática!" : `${n} de 5 edições para liberar a edição automática.`}</p>` : ""}`,
         `<button class="btn sec" id="sv">Salvar no celular</button><button class="btn" id="ig">Postar no Instagram</button>${post ? `<button class="btn sec" id="vp">Voltar ao post</button>` : ""}`);
       const bind = () => {
         const sv = $("#sv"), ig = $("#ig"), vp = $("#vp");
@@ -512,6 +515,6 @@ async function exportar(p) {
       bind(); setTimeout(bind, 50);
     } catch (e) {
       s.update(`<div class="warnbox" style="margin-top:10px"><b>Não deu para exportar.</b><br>${esc(e.message || String(e))}</div><p class="small">Seu rascunho continua salvo. Dicas: feche outros apps, tente com o celular carregando, ou divida em vídeos menores.</p>`, `<button class="btn block" data-close>Fechar</button>`);
-    } finally { try { lock && lock.release(); } catch (e) {} }
+    } finally { St.busy(-1); try { lock && lock.release(); } catch (e) {} }
   };
 }

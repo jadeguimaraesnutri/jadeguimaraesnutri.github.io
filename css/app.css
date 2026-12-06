@@ -1,14 +1,22 @@
+@font-face{font-family:"Cormorant Garamond";src:url(../fonts/cormorant-garamond-latin-500-normal.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"Cormorant Garamond";src:url(../fonts/cormorant-garamond-latin-600-normal.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"Cormorant Garamond";src:url(../fonts/cormorant-garamond-latin-500-italic.woff2) format("woff2");font-weight:500;font-style:italic;font-display:swap}
+@font-face{font-family:"Jost";src:url(../fonts/jost-latin-300-normal.woff2) format("woff2");font-weight:300;font-display:swap}
+@font-face{font-family:"Cinzel";src:url(../fonts/cinzel-latin-500-normal.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"Pinyon Script";src:url(../fonts/pinyon-script-latin-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Tenor Sans";src:url(../fonts/tenor-sans-latin-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}
+:root{--serif:"Cormorant Garamond",Garamond,Georgia,serif}
 /* VOICE everyday app for a non-technical professional: calm, warm, very legible
    IDEA a pocket clinic + studio planner in her colours: mustard, cocoa, leaf, flower pink
    COLOUR mustard brand field, cocoa ink, leaf for actions done, pink accent; night = deep cocoa
    TYPE system serif for titles (Georgia), system sans for text (no web fonts: offline-first)
    LAYOUT phone first: big bottom tabs, one column, sheets that slide from the bottom */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#17100b);--ink:light-dark(#33201a,#f3e9df);--soft:light-dark(#6e5546,#c9b6a6);--line:light-dark(#eee3d7,#3a2a20);--panel:light-dark(#faf5ee,#221812);--must:var(--accent,#e3a92b);--cocoa:#3a2418;--leaf:light-dark(#3f6e2e,#9fcd84);--pink:light-dark(#c2456b,#f29ab4);--red:light-dark(#b3261e,#ff8a80);--btn:light-dark(#3a2418,#e3a92b);--btnInk:light-dark(#ffffff,#3a2418);--fs:17px}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#17100b);--ink:light-dark(#33201a,#f3e9df);--soft:light-dark(#6e5546,#c9b6a6);--line:light-dark(#eee3d7,#3a2a20);--panel:light-dark(#faf5ee,#221812);--must:var(--accent,#c9ad95);--cocoa:#2a1f19;--leaf:light-dark(#3f6e2e,#9fcd84);--pink:light-dark(#c2456b,#f29ab4);--red:light-dark(#b3261e,#ff8a80);--btn:light-dark(#2a1f19,#c9ad95);--btnInk:light-dark(#f6f1e9,#2a1f19);--fs:17px}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:var(--fs)/1.55 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;overflow-x:clip;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
-h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:400;line-height:1.15;margin:0;letter-spacing:-.01em;text-wrap:balance}
+h1,h2,h3{font-family:var(--serif);font-weight:600;line-height:1.15;margin:0;letter-spacing:-.01em;text-wrap:balance}
 h1{font-size:clamp(26px,7vw,34px)}h2{font-size:23px}h3{font-size:19px}
 p{margin:0 0 10px}
 a{color:var(--leaf)}
@@ -23,7 +31,7 @@ label small{font-weight:400;color:var(--soft)}
 .top .wrap{padding:0}
 .top h1{color:var(--cocoa)}
 .top p{margin:4px 0 0;color:var(--cocoa)}
-.mono{width:44px;height:44px;border-radius:50%;background:var(--cocoa);color:#e3a92b;display:grid;place-items:center;font:19px Georgia,serif;flex:none}
+.mono{width:44px;height:44px;border-radius:50%;background:var(--cocoa);color:#c6a46a;display:grid;place-items:center;font:19px Georgia,serif;flex:none}
 .boot{min-height:80vh;display:grid;place-items:center;align-content:center;gap:10px;color:var(--soft)}
 .card{background:var(--panel);border-radius:18px;padding:16px;margin:12px 0}
 .card.line{background:var(--bg);border:1px solid var(--line)}
@@ -45,7 +53,7 @@ label small{font-weight:400;color:var(--soft)}
 .btn:disabled{opacity:.45}
 .btn:active{transform:scale(.98)}
 .tile{display:flex;flex-direction:column;gap:4px;padding:14px;border-radius:16px;background:var(--panel);text-decoration:none;color:var(--ink);min-height:92px;border:1px solid var(--line)}
-.tile b{font:18px Georgia,serif}.tile span{font-size:14px;color:var(--soft);line-height:1.35}
+.tile b{font:500 18px var(--serif)}.tile span{font-size:14px;color:var(--soft);line-height:1.35}
 .tile .ic{font-size:22px}
 .tile.hl{background:var(--must);border-color:var(--must);color:var(--cocoa)}.tile.hl span{color:var(--cocoa)}
 .pill{display:inline-flex;align-items:center;border-radius:99px;padding:3px 11px;font-size:13px;font-weight:700;background:var(--pc,var(--must));color:#fff;white-space:nowrap}
@@ -53,7 +61,7 @@ label small{font-weight:400;color:var(--soft)}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .list a.it,.list button.it,.it{display:grid;grid-template-columns:54px minmax(0,1fr) auto;gap:10px;align-items:center;padding:12px 4px;border-bottom:1px solid var(--line);text-decoration:none;color:var(--ink);background:none;border-left:0;border-right:0;border-top:0;width:100%;text-align:left;cursor:pointer;min-height:64px}
 .it .d{display:flex;flex-direction:column;align-items:center;font-size:12.5px;color:var(--soft);line-height:1.1}
-.it .d b{font:23px/1 Georgia,serif;color:var(--pc,var(--ink))}
+.it .d b{font:500 23px/1 var(--serif);color:var(--pc,var(--ink))}
 .it .t b{display:block;font-weight:600;line-height:1.3}
 .it .t small{color:var(--soft);font-size:13.5px}
 .st{width:26px;height:26px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:13px;font-weight:700}
@@ -78,7 +86,7 @@ label small{font-weight:400;color:var(--soft)}
 .toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--cocoa);color:#fff;padding:11px 18px;border-radius:99px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .2s;z-index:80;max-width:92vw;text-align:center}
 .toast.on{opacity:1}
 .step{display:grid;grid-template-columns:32px minmax(0,1fr);gap:12px;margin:14px 0}
-.step>span{width:32px;height:32px;border-radius:50%;background:var(--must);color:var(--cocoa);display:grid;place-items:center;font:16px Georgia,serif;font-weight:700}
+.step>span{width:32px;height:32px;border-radius:50%;background:var(--must);color:var(--cocoa);display:grid;place-items:center;font:600 16px var(--serif)}
 .step b{display:block;margin:4px 0 4px}
 .scene{border-left:4px solid var(--pc,var(--must));padding:8px 0 8px 12px;margin:10px 0}
 .scene .tt{font-weight:700;color:var(--pc,var(--ink));font-size:14px}
@@ -173,11 +181,11 @@ pre.code{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--panel);pad
 :root{--glass:light-dark(rgba(255,255,255,.58),rgba(48,34,25,.52));--glass2:light-dark(rgba(255,255,255,.78),rgba(34,24,18,.78));--gb:light-dark(rgba(255,255,255,.85),rgba(255,255,255,.09));--gs:0 10px 30px light-dark(rgba(90,56,30,.12),rgba(0,0,0,.35));--blur:saturate(160%) blur(16px);--ease:cubic-bezier(.2,.9,.25,1);--spring:cubic-bezier(.2,1.35,.35,1)}
 html{background:light-dark(#fbf4ea,#140d09)}
 body{background:transparent;padding-bottom:calc(104px + env(safe-area-inset-bottom))}
-#bg{position:fixed;inset:-20vmax;z-index:-1;pointer-events:none;overflow:hidden;filter:blur(40px) saturate(130%)}
+#bg{position:fixed;inset:-20vmax;z-index:-1;pointer-events:none;overflow:hidden;filter:blur(40px) saturate(110%);background:light-dark(#fbf8f3,#0f0c0a)}
 #bg i{position:absolute;width:62vmax;height:62vmax;border-radius:50%;opacity:light-dark(.55,.32);will-change:transform}
 #bg i:nth-child(1){background:radial-gradient(circle,var(--must),transparent 65%);left:0;top:0;animation:flo1 26s ease-in-out infinite alternate}
-#bg i:nth-child(2){background:radial-gradient(circle,var(--pink),transparent 65%);right:0;top:28%;animation:flo2 32s ease-in-out infinite alternate}
-#bg i:nth-child(3){background:radial-gradient(circle,var(--leaf),transparent 65%);left:18%;bottom:0;opacity:light-dark(.35,.22);animation:flo3 38s ease-in-out infinite alternate}
+#bg i:nth-child(2){background:radial-gradient(circle,light-dark(#e9d6c6,#4a3528),transparent 65%);right:0;top:28%;animation:flo2 32s ease-in-out infinite alternate}
+#bg i:nth-child(3){background:radial-gradient(circle,light-dark(#d8d2bd,#2c2a20),transparent 65%);left:18%;bottom:0;opacity:light-dark(.5,.3);animation:flo3 38s ease-in-out infinite alternate}
 @keyframes flo1{to{transform:translate(18vmax,22vmax) scale(1.15)}}
 @keyframes flo2{to{transform:translate(-22vmax,-12vmax) scale(.9)}}
 @keyframes flo3{to{transform:translate(14vmax,-20vmax) scale(1.2)}}
@@ -282,3 +290,33 @@ input[type=checkbox]:checked{animation:pop .35s var(--spring)}
 @keyframes gira{to{transform:rotate(360deg)}}
 @keyframes fala{50%{transform:scale(1.06)}}
 .sheet .mic{margin-top:6px}
+/* ícones próprios */
+.i{width:1.15em;height:1.15em;display:inline-block;vertical-align:-.2em;flex:none}
+.tabs a .ti .i{width:24px;height:24px}
+.tile .ic .i{width:22px;height:22px}
+.btn .i{width:1.2em;height:1.2em}
+.fab .i{width:28px;height:28px;color:var(--cocoa)}
+.mic .i{width:52px;height:52px}
+.x .i{width:20px;height:20px}
+.st .i{width:15px;height:15px}
+.logo{flex:none;display:block;border-radius:24%;box-shadow:0 6px 18px rgba(58,36,24,.32)}.brand{display:flex;align-items:center;gap:12px}.brand b{font:800 21px/1 system-ui,sans-serif;letter-spacing:.06em;color:var(--cocoa)}.brand b span{color:var(--leaf);font-weight:700}
+
+/* identidade editorial: monograma, assinatura e cabeçalho nude */
+.logo{border-radius:7px;box-shadow:0 8px 22px rgba(22,17,14,.28)}
+.brand{gap:12px;min-width:0}
+.top{background:linear-gradient(160deg,color-mix(in srgb,var(--must) 55%,#fffaf0),var(--must) 70%,color-mix(in srgb,var(--must) 82%,#7a5a2a))}
+h1{letter-spacing:.005em}
+
+/* assinatura da marca (muda com o estilo escolhido) */
+.ass{display:flex;flex-direction:column;min-width:0;color:var(--cocoa);line-height:1.05}
+.ass b{font:italic 500 25px/1.05 "Cormorant Garamond",Georgia,serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ass small{font:500 9.5px/1.4 "Cormorant Garamond",Georgia,serif;letter-spacing:.22em;text-transform:uppercase;opacity:.8;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ass.est-A b{font:300 19px/1.1 Jost,system-ui,sans-serif;letter-spacing:.28em;text-transform:uppercase}.ass.est-A small{font-family:Jost,system-ui,sans-serif;font-weight:300}
+.ass.est-B b{font:500 20px/1.1 Cinzel,Georgia,serif;letter-spacing:.14em}.ass.est-B small{font-family:Cinzel,Georgia,serif}
+.ass.est-D b{font:400 30px/1 "Pinyon Script",cursive;font-style:normal}.ass.est-D small{font-family:"Tenor Sans",sans-serif;font-size:9px}
+.logo{border-radius:9px;object-fit:cover;box-shadow:0 8px 22px rgba(42,31,25,.22)}
+.marcas{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:10px;margin:10px 0}
+.mc{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px;border:1.5px solid var(--line);border-radius:16px;background:color-mix(in srgb,var(--bg) 70%,transparent);cursor:pointer;font-size:13px;font-weight:600;color:var(--ink)}
+.mc.on{border-color:var(--cocoa);box-shadow:0 0 0 2px var(--cocoa) inset}
+.mplus{width:64px;height:64px;border-radius:9px;display:grid;place-items:center;font:300 34px/1 system-ui;border:1.5px dashed var(--soft);color:var(--soft)}
+.prevmarca{display:flex;align-items:center;gap:12px;padding:12px;border-radius:14px;background:color-mix(in srgb,var(--must) 30%,var(--bg));margin:10px 0}

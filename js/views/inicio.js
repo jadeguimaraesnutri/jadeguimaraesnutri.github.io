@@ -1,6 +1,8 @@
+import { logo, assinatura } from "../logo.js";
 import * as St from "../store.js";
 import { esc, $, sheet, swapSheet, closeSheet, fmtDL, fmtMoney, pd } from "../ui.js";
 import { sorted, postRow, openPost, FMT } from "../content.js";
+import { ic } from "../icons.js";
 
 const saud = () => { const h = new Date().getHours(); return h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite"; };
 const primeiro = () => (St.S.perfil.nome || "Jade").split(" ")[0];
@@ -27,30 +29,30 @@ export function render(root) {
   ];
   const faltam = passos.filter(p => !p[1]);
 
-  root.innerHTML = `<div class="top"><div class="wrap"><div class="row"><div class="mono">JG</div><div class="sp"></div><a class="btn sec sm" href="#/ajustes" aria-label="Ajustes" style="background:rgba(255,255,255,.35);border:0">⚙︎ Ajustes</a></div>
+  root.innerHTML = `<div class="top"><div class="wrap"><div class="row"><div class="brand">${logo(42)}${assinatura()}</div><div class="sp"></div><a class="btn sec sm" href="#/ajustes" aria-label="Ajustes" style="background:rgba(255,255,255,.35);border:0;width:44px;padding:0">${ic("ajustes")}</a></div>
     <h1 style="margin-top:12px">${saud()}, ${esc(primeiro())}!</h1><p>${esc(fmtDL(hoje))}</p></div></div>
   <div class="wrap">
     ${/iphone|ipad|ipod/i.test(navigator.userAgent) && !standalone() ? `<div class="warnbox"><b>Importante no iPhone:</b> instale o app na tela inicial antes de cadastrar pacientes. Aberto só pelo Safari, o iPhone pode apagar os dados de sites que ficam 7 dias sem uso. <button class="btn sec sm" data-go="instalar">Como instalar</button></div>` : ""}
     ${faltam.length ? `<div class="card"><h3>Primeiros passos (${passos.length - faltam.length}/${passos.length})</h3><div class="bar"><i style="width:${(passos.length - faltam.length) / passos.length * 100}%"></i></div>
-      ${passos.map(([t, ok, go]) => `<button class="it" data-go="${go}" style="grid-template-columns:30px 1fr auto"><span class="st ${ok ? "done" : ""}">${ok ? "✓" : ""}</span><span class="t"><b style="${ok ? "text-decoration:line-through;opacity:.6" : ""}">${t}</b></span><span>›</span></button>`).join("")}</div>` : ""}
+      ${passos.map(([t, ok, go]) => `<button class="it" data-go="${go}" style="grid-template-columns:30px 1fr auto"><span class="st ${ok ? "done" : ""}">${ok ? ic("ok") : ""}</span><span class="t"><b style="${ok ? "text-decoration:line-through;opacity:.6" : ""}">${t}</b></span><span>›</span></button>`).join("")}</div>` : ""}
     <h2>Hoje</h2>
-    ${postHoje.length ? `<div class="list">${postHoje.map(postRow).join("")}</div>` : `<div class="card line"><p class="muted">Sem post para hoje. ${pd(hoje).getDay() === 5 ? "Sexta é dia de stories livres 😉" : pd(hoje).getDay() === 0 ? "Domingo é dia de gravar os vídeos da semana 🎥" : "Aproveite para gravar ou responder comentários."}</p></div>`}
+    ${postHoje.length ? `<div class="list">${postHoje.map(postRow).join("")}</div>` : `<div class="card line"><p class="muted">Sem post para hoje. ${pd(hoje).getDay() === 5 ? "Sexta é dia de stories livres" : pd(hoje).getDay() === 0 ? "Domingo é dia de gravar os vídeos da semana" : "Aproveite para gravar ou responder comentários."}</p></div>`}
     ${evHoje.length ? `<div class="list">${evHoje.map(e => `<a class="it" href="#/agenda/${e.inicio.slice(0, 10)}" style="--pc:${e.tipo === "consulta" ? "var(--leaf)" : "var(--must)"}"><span class="d"><b style="font-size:17px">${e.inicio.slice(11, 16)}</b></span><span class="t"><b>${esc(e.titulo)}</b><small>${e.tipo === "consulta" ? (e.modalidade === "online" ? "Consulta online" : "Consulta presencial") : esc(e.tipo || "")}</small></span><span>›</span></a>`).join("")}</div>` : ""}
     ${atras.length ? `<div class="hint"><b>${atras.length} post${atras.length > 1 ? "s" : ""} das últimas semanas ficaram para trás.</b> Tudo bem! Você pode postar agora, mudar a data ou pular. <a href="#/conteudo/atrasados">Ver</a></div>` : ""}
     <h2>Próximos posts</h2>
-    <div class="list">${prox.map(postRow).join("") || `<p class="muted">Nada planejado. Peça novos posts para a IA ✨</p>`}</div>
+    <div class="list">${prox.map(postRow).join("") || `<p class="muted">Nada planejado. Peça novos posts para a IA ${ic("brilho")}</p>`}</div>
     <div class="grid2" style="margin-top:14px">
       <div class="card" style="margin:0"><small class="muted">Posts deste mês</small><h2 style="margin:4px 0 0">${feitos}/${planejadosMes}</h2></div>
       <div class="card" style="margin:0"><small class="muted">Recebido no mês</small><h2 style="margin:4px 0 0">${fmtMoney(rec)}</h2></div>
     </div>
     <h2>Atalhos</h2>
     <div class="grid2">
-      <a class="tile hl" href="#/conteudo"><span class="ic">▶</span><b>Conteúdo</b><span>Roteiros, gravar e postar</span></a>
-      <a class="tile" href="#/editor"><span class="ic">✂︎</span><b>Editor de vídeo</b><span>Cortar, legendar e exportar</span></a>
-      <a class="tile" href="#/agenda"><span class="ic">▦</span><b>Agenda</b><span>Consultas e compromissos</span></a>
-      <a class="tile" href="#/pacientes"><span class="ic">♡</span><b>Pacientes</b><span>Prontuário e plano alimentar</span></a>
-      <a class="tile" href="#/financeiro"><span class="ic">$</span><b>Financeiro</b><span>Pix, recebidos e gastos</span></a>
-      <a class="tile" href="#/ia"><span class="ic">✦</span><b>IA</b><span>Criar posts e analisar o mês</span></a>
+      <a class="tile hl" href="#/conteudo"><span class="ic">${ic("play")}</span><b>Conteúdo</b><span>Roteiros, gravar e postar</span></a>
+      <a class="tile" href="#/editor"><span class="ic">${ic("editar_video")}</span><b>Editor de vídeo</b><span>Cortar, legendar e exportar</span></a>
+      <a class="tile" href="#/agenda"><span class="ic">${ic("agenda")}</span><b>Agenda</b><span>Consultas e compromissos</span></a>
+      <a class="tile" href="#/pacientes"><span class="ic">${ic("ficha")}</span><b>Pacientes</b><span>Prontuário e plano alimentar</span></a>
+      <a class="tile" href="#/financeiro"><span class="ic">${ic("carteira")}</span><b>Financeiro</b><span>Pix, recebidos e gastos</span></a>
+      <a class="tile" href="#/ia"><span class="ic">${ic("brilho")}</span><b>IA</b><span>Criar posts e analisar o mês</span></a>
     </div>
     <p style="text-align:center;margin-top:22px"><button class="btn sec sm" id="tour">Como usar o app</button></p>
   </div>`;
@@ -65,19 +67,19 @@ function addDaysStr(s, n) { const d = pd(s); d.setDate(d.getDate() + n); return 
 
 export function installGuide(swap = false) {
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
-  (swap ? swapSheet : sheet)({ title: "Instalar na tela inicial", body: standalone() ? `<div class="hint" style="margin-top:10px">Pronto! O app já está instalado 🎉</div>` : ios ? `
+  (swap ? swapSheet : sheet)({ title: "Instalar na tela inicial", body: standalone() ? `<div class="hint" style="margin-top:10px">Pronto! O app já está instalado</div>` : ios ? `
     <div class="step"><span>1</span><div><b>Abra este link no Safari</b><p>Se abriu pelo WhatsApp, toque nos três pontinhos ou no ícone de bússola para "Abrir no Safari".</p></div></div>
     <div class="step"><span>2</span><div><b>Toque no botão Compartilhar</b><p>É o quadrado com uma seta para cima, na barra de baixo (ou de cima) do Safari.</p></div></div>
     <div class="step"><span>3</span><div><b>Toque em "Adicionar à Tela de Início"</b><p>Role a lista para baixo se não aparecer. Depois toque em <b>Adicionar</b>.</p></div></div>
-    <div class="step"><span>4</span><div><b>Abra pelo ícone novo "Jade Nutri"</b><p>A partir de agora use sempre pelo ícone. Os lembretes só funcionam assim no iPhone.</p></div></div>` : `
+    <div class="step"><span>4</span><div><b>Abra pelo ícone novo "JG NUTRI"</b><p>A partir de agora use sempre pelo ícone. Os lembretes só funcionam assim no iPhone.</p></div></div>` : `
     <div class="step"><span>1</span><div><b>Abra este link no Chrome</b><p>Se abriu pelo WhatsApp, toque nos três pontinhos ⋮ → "Abrir no Chrome".</p></div></div>
     <div class="step"><span>2</span><div><b>Toque nos três pontinhos ⋮</b><p>No canto de cima, à direita.</p></div></div>
     <div class="step"><span>3</span><div><b>Toque em "Instalar app" ou "Adicionar à tela inicial"</b><p>Confirme em <b>Instalar</b>.</p></div></div>
-    <div class="step"><span>4</span><div><b>Abra pelo ícone "Jade Nutri"</b><p>Ele aparece junto dos seus outros apps.</p></div></div>`, foot: `<button class="btn block" id="ok">Entendi</button>`, onMount: el => { $("#ok", el).onclick = () => closeSheet(); } });
+    <div class="step"><span>4</span><div><b>Abra pelo ícone "JG NUTRI"</b><p>Ele aparece junto dos seus outros apps.</p></div></div>`, foot: `<button class="btn block" id="ok">Entendi</button>`, onMount: el => { $("#ok", el).onclick = () => closeSheet(); } });
 }
 
 const TOUR = [
-  ["Bem-vinda ao Jade Nutri 🤎", "Conteúdo do Instagram, consultas, pacientes e dinheiro num lugar só. Tudo fica guardado no seu celular, com senha."],
+  ["Bem-vinda ao JG NUTRI", "Conteúdo do Instagram, consultas, pacientes e dinheiro num lugar só. Tudo fica guardado no seu celular, com senha."],
   ["Embaixo ficam os 5 cantinhos", "<b>Início</b>: o que fazer hoje. <b>Conteúdo</b>: os 3 meses de posts prontos. <b>Agenda</b>: consultas e compromissos. <b>Pacientes</b>: fichas e planos alimentares. <b>Mais</b>: financeiro, IA, editor de vídeo, aprender e ajustes."],
   ["Toque em um dia para ver tudo", "Cada post abre numa janelinha com o cenário, a roupa, a fala em tópicos, a legenda pronta e os botões de gravar, editar, postar e agendar."],
   ["Tudo pode ser mudado", "Textos, datas, cores, tamanho da letra, o que aparece no Início. Apagou sem querer? A cópia de segurança em Mais → Manutenção resolve."],

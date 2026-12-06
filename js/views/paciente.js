@@ -2,6 +2,7 @@ import * as St from "../store.js";
 import { esc, nl2br, $, $$, sheet, swapSheet, closeSheet, toast, ask, copy, field, select, formData, fmtD, fmtDL, idade, onlyDigits, waLink, printHTML, parseMoney } from "../ui.js";
 import { newConsulta, openEvent, cobrar } from "../clinic.js";
 import * as T from "../taco.js";
+import { ic } from "../icons.js";
 
 let aba = "resumo";
 const ABAS = [["resumo", "Resumo"], ["anamnese", "Anamnese"], ["medidas", "Medidas"], ["exames", "Exames"], ["plano", "Plano alimentar"], ["recordatorio", "Recordatório"], ["evolucao", "Evolução"], ["docs", "Documentos"]];
@@ -30,8 +31,8 @@ function resumo(el, p, refresh) {
   const pend = cons.filter(c => c.status === "realizada" && !c.pago && c.valor);
   el.innerHTML = `<div class="grid2">
       <button class="btn" id="nc">＋ Marcar consulta</button>
-      ${p.whatsapp ? `<a class="btn sec" href="${waLink(p.whatsapp, "")}" target="_blank" rel="noopener">💬 WhatsApp</a>` : `<button class="btn sec" id="ed2">＋ WhatsApp</button>`}
-      <button class="btn sec" id="pix">💸 Cobrar Pix</button><button class="btn sec" id="ed">✏️ Dados</button></div>
+      ${p.whatsapp ? `<a class="btn sec" href="${waLink(p.whatsapp, "")}" target="_blank" rel="noopener">${ic("mensagem")} WhatsApp</a>` : `<button class="btn sec" id="ed2">＋ WhatsApp</button>`}
+      <button class="btn sec" id="pix">${ic("pix")} Cobrar Pix</button><button class="btn sec" id="ed">${ic("lapis")} Dados</button></div>
     ${pend.length ? `<div class="warnbox" style="margin-top:12px">${pend.length} consulta${pend.length > 1 ? "s" : ""} realizada${pend.length > 1 ? "s" : ""} ainda sem pagamento registrado.</div>` : ""}
     <div class="card"><dl class="kv"><dt>WhatsApp</dt><dd>${esc(p.whatsapp || "—")}</dd><dt>E-mail</dt><dd>${esc(p.email || "—")}</dd><dt>Nascimento</dt><dd>${p.nasc ? esc(fmtD(p.nasc)) + " · " + idade(p.nasc) + " anos" : "—"}</dd><dt>Objetivo</dt><dd>${esc(p.objetivo || "—")}</dd>
       ${m ? `<dt>Último peso</dt><dd>${esc(m.peso)} kg em ${esc(fmtD(m.data))}${imc(m) ? ` · IMC ${imc(m).toFixed(1).replace(".", ",")}` : ""}</dd>` : ""}
@@ -68,11 +69,13 @@ const ANA = [
 function anamnese(el, p) {
   el.innerHTML = `<p class="small muted">Preencha durante a consulta. Salva sozinho enquanto você digita.</p>${ANA.map(([k, l]) => field(k, l, p.anamnese[k] || "", { type: "textarea", attrs: 'rows="2"' })).join("")}
     <p class="small muted" id="sv">Tudo salvo.</p>`;
-  el.oninput = e => { if (!e.target.name) return; p.anamnese[e.target.name] = e.target.value; p.anamnese._atualizado = St.nowISO(); St.save(); $("#sv", el).textContent = "Salvo ✓"; };
+  el.oninput = e => { if (!e.target.name) return; p.anamnese[e.target.name] = e.target.value; p.anamnese._atualizado = St.nowISO(); St.save(); $("#sv", el).textContent = "Salvo"; };
 }
 
 // ---------- medidas + gasto energético ----------
-const imc = m => m.peso && m.altura ? Number(m.peso) / Math.pow(Number(m.altura) / 100, 2) : 0;
+// altura em cm; se vier em metros (ex.: 1,65) converte
+const cm = a => { const x = Number(a) || 0; return x > 0 && x < 3 ? x * 100 : x; };
+const imc = m => m.peso && m.altura ? Number(m.peso) / Math.pow(cm(m.altura) / 100, 2) : 0;
 const imcClass = v => v < 18.5 ? "baixo peso" : v < 25 ? "eutrofia" : v < 30 ? "sobrepeso" : v < 35 ? "obesidade I" : v < 40 ? "obesidade II" : "obesidade III";
 function chart(pts, label, cor) {
   if (pts.length < 2) return "";
@@ -90,14 +93,14 @@ function medidas(el, p, refresh) {
     ${chart(M.filter(m => m.peso).map(m => ({ d: m.data, v: Number(m.peso) })), "Peso (kg)", "var(--leaf)")}
     ${chart(M.filter(m => m.cintura).map(m => ({ d: m.data, v: Number(m.cintura) })), "Cintura (cm)", "#c2456b")}
     <div class="scroll"><table class="t"><thead><tr><th>Data</th><th>Peso</th><th>IMC</th><th>Cintura</th><th>Quadril</th><th>RCQ</th><th>% gord.</th><th></th></tr></thead><tbody>
-    ${M.slice().reverse().map(m => `<tr><td>${esc(fmtD(m.data))}</td><td>${esc(m.peso || "")}</td><td>${imc(m) ? imc(m).toFixed(1).replace(".", ",") : ""}</td><td>${esc(m.cintura || "")}</td><td>${esc(m.quadril || "")}</td><td>${m.cintura && m.quadril ? (m.cintura / m.quadril).toFixed(2).replace(".", ",") : ""}</td><td>${esc(m.gordura || "")}</td><td style="white-space:nowrap"><button class="btn sec sm" data-em="${m.id}" aria-label="Editar medição">✏️</button> <button class="btn sec sm" data-dm="${m.id}" aria-label="Apagar medição">✕</button></td></tr>`).join("") || `<tr><td colspan="8" class="muted">Nenhuma medição.</td></tr>`}</tbody></table></div>
+    ${M.slice().reverse().map(m => `<tr><td>${esc(fmtD(m.data))}</td><td>${esc(m.peso || "")}</td><td>${imc(m) ? imc(m).toFixed(1).replace(".", ",") : ""}</td><td>${esc(m.cintura || "")}</td><td>${esc(m.quadril || "")}</td><td>${m.cintura && m.quadril ? (m.cintura / m.quadril).toFixed(2).replace(".", ",") : ""}</td><td>${esc(m.gordura || "")}</td><td style="white-space:nowrap"><button class="btn sec sm" data-em="${m.id}" aria-label="Editar medição">${ic("lapis")}</button> <button class="btn sec sm" data-dm="${m.id}" aria-label="Apagar medição">${ic("fechar")}</button></td></tr>`).join("") || `<tr><td colspan="8" class="muted">Nenhuma medição.</td></tr>`}</tbody></table></div>
     ${u && imc(u) ? `<p class="small">IMC atual ${imc(u).toFixed(1).replace(".", ",")} (${imcClass(imc(u))}, classificação OMS para adultos).</p>` : ""}
     <div class="card"><h3>Gasto energético (Mifflin-St Jeor)</h3>
       <div class="grid2">${field("gp", "Peso (kg)", u?.peso || "", { attrs: 'inputmode="decimal"' })}${field("ga", "Altura (cm)", u?.altura || "", { attrs: 'inputmode="decimal"' })}</div>
       <div class="grid2">${field("gi", "Idade", ida, { attrs: 'inputmode="numeric"' })}${select("gf", "Atividade", "1.375", [["1.2", "Sedentária (1,2)"], ["1.375", "Leve (1,375)"], ["1.55", "Moderada (1,55)"], ["1.725", "Intensa (1,725)"], ["1.9", "Muito intensa (1,9)"]])}</div>
       <div id="ge" class="hint"></div></div>`;
   const calc = () => {
-    const f = formData(el), w = parseMoney(f.gp), h = parseMoney(f.ga), a = Number(f.gi);
+    const f = formData(el), w = parseMoney(f.gp), h = cm(parseMoney(f.ga)), a = Number(f.gi);
     if (!(w && h && a)) { $("#ge", el).textContent = "Preencha peso, altura e idade."; return; }
     const tmb = 10 * w + 6.25 * h - 5 * a + (p.sexo === "M" ? 5 : -161), get = tmb * Number(f.gf);
     $("#ge", el).innerHTML = `<b>Taxa metabólica basal:</b> ${T.r0(tmb)} kcal/dia<br><b>Gasto energético total:</b> ${T.r0(get)} kcal/dia<br><small>Estimativa populacional para apoiar sua conduta, não substitui o seu julgamento clínico.</small>`;
@@ -113,7 +116,7 @@ function medidas(el, p, refresh) {
       <div class="grid2">${field("braco", "Braço (cm)", v(m?.braco), { attrs: 'inputmode="decimal"' })}${field("gordura", "% gordura", v(m?.gordura), { attrs: 'inputmode="decimal"' })}</div>${field("obs", "Observação", m?.obs || "")}`,
     foot: `<button class="btn block" id="ok">Salvar</button>`,
     onMount: s => { $("#ok", s).onclick = () => { const f = formData(s); const n = x => x ? parseMoney(x) : "";
-      const dados = { data: f.data, peso: n(f.peso), altura: n(f.altura), cintura: n(f.cintura), quadril: n(f.quadril), braco: n(f.braco), gordura: n(f.gordura), obs: f.obs };
+      const dados = { data: f.data, peso: n(f.peso), altura: f.altura ? cm(n(f.altura)) : "", cintura: n(f.cintura), quadril: n(f.quadril), braco: n(f.braco), gordura: n(f.gordura), obs: f.obs };
       if (m) Object.assign(m, dados); else p.medidas.push({ id: St.uid("m"), ...dados }); St.save(); closeSheet(); refresh(); }; } });
   $("#nm", el).onclick = () => medForm(null);
 }
@@ -123,7 +126,7 @@ function exames(el, p, refresh) {
   const E = p.exames.slice().sort((a, b) => b.data.localeCompare(a.data));
   el.innerHTML = `<button class="btn block" id="ne">＋ Registrar exame</button>
     <div class="scroll"><table class="t"><thead><tr><th>Data</th><th>Exame</th><th>Resultado</th><th>Referência</th><th></th></tr></thead><tbody>
-    ${E.map(x => `<tr><td>${esc(fmtD(x.data))}</td><td>${esc(x.nome)}</td><td><b>${esc(x.valor)}</b> ${esc(x.unid || "")}</td><td class="small">${esc(x.ref || "")}</td><td style="white-space:nowrap"><button class="btn sec sm" data-ex="${x.id}" aria-label="Editar exame">✏️</button> <button class="btn sec sm" data-dx="${x.id}" aria-label="Apagar">✕</button></td></tr>`).join("") || `<tr><td colspan="5" class="muted">Nenhum exame.</td></tr>`}</tbody></table></div>
+    ${E.map(x => `<tr><td>${esc(fmtD(x.data))}</td><td>${esc(x.nome)}</td><td><b>${esc(x.valor)}</b> ${esc(x.unid || "")}</td><td class="small">${esc(x.ref || "")}</td><td style="white-space:nowrap"><button class="btn sec sm" data-ex="${x.id}" aria-label="Editar exame">${ic("lapis")}</button> <button class="btn sec sm" data-dx="${x.id}" aria-label="Apagar">${ic("fechar")}</button></td></tr>`).join("") || `<tr><td colspan="5" class="muted">Nenhum exame.</td></tr>`}</tbody></table></div>
     <p class="small muted">Dica: use a mesma escrita do nome (ex.: "Ferritina") para comparar ao longo do tempo.</p>`;
   el.onclick = async e => {
     const d = e.target.closest("[data-dx]"); if (d) { e.stopPropagation(); if (await ask("Apagar este exame?", { danger: true, ok: "Apagar" })) { St.removeById(p.exames, d.dataset.dx); St.save(); refresh(); } return; }
@@ -161,13 +164,13 @@ function editPlan(p, x, key, refresh) {
     return `${field("titulo", "Título", x.titulo)}${field("data", "Data", x.data, { type: "date" })}
     <div class="card" style="position:sticky;top:0;z-index:2"><b>Total do dia:</b> ${T.r0(tt.kcal)} kcal · P ${T.r1(tt.prot)} g · C ${T.r1(tt.carb)} g · G ${T.r1(tt.lip)} g · Fibra ${T.r1(tt.fibra)} g<br><small>Ferro ${T.r1(tt.ferro)} mg · Cálcio ${T.r0(tt.calcio)} mg · Vit. C ${T.r0(tt.vitC)} mg</small></div>
     ${x.refeicoes.map((r, ri) => { const t = T.totals(r.itens); return `<div class="card line"><div class="row"><input data-rn="${ri}" value="${esc(r.nome)}" style="flex:1;font-weight:700"><input data-rh="${ri}" type="time" value="${esc(r.hora)}" style="width:110px"></div>
-      ${r.itens.map((it, ii) => `<div class="row" style="margin-top:6px"><span class="sp small">${esc(it.nome)}${it.medida ? ` <i class="muted">(${esc(it.medida)})</i>` : ""}</span>${it.tacoId ? `<input data-g="${ri}.${ii}" value="${esc(it.g)}" inputmode="decimal" style="width:70px" aria-label="gramas"> g` : ""}<button class="btn sec sm" data-di="${ri}.${ii}" aria-label="Tirar">✕</button></div>`).join("")}
+      ${r.itens.map((it, ii) => `<div class="row" style="margin-top:6px"><span class="sp small">${esc(it.nome)}${it.medida ? ` <i class="muted">(${esc(it.medida)})</i>` : ""}</span>${it.tacoId ? `<input data-g="${ri}.${ii}" value="${esc(it.g)}" inputmode="decimal" style="width:70px" aria-label="gramas"> g` : ""}<button class="btn sec sm" data-di="${ri}.${ii}" aria-label="Tirar">${ic("fechar")}</button></div>`).join("")}
       <p class="small muted" style="margin:6px 0">${r.itens.some(i => i.tacoId) ? `${T.r0(t.kcal)} kcal · P ${T.r1(t.prot)} · C ${T.r1(t.carb)} · G ${T.r1(t.lip)}` : ""}</p>
       <div class="row wrapr"><button class="btn sec sm" data-add="${ri}">＋ Alimento</button>${isP ? `<button class="btn sec sm" data-sub="${ri}">Substituições</button>` : ""}<button class="btn sec sm" data-dr="${ri}" style="color:var(--red)">Tirar refeição</button></div>
       ${isP && r.subs ? `<p class="small"><b>Pode trocar por:</b> ${nl2br(r.subs)}</p>` : ""}</div>`; }).join("")}
     <button class="btn sec block" data-nr>＋ Refeição</button>
     ${field("orient", isP ? "Orientações gerais" : "Observações", x.orient || "", { type: "textarea", attrs: 'rows="4"' })}`; };
-  const foot = `<button class="btn sec" data-print>🖨️ PDF</button>${isP && p.whatsapp ? `<button class="btn sec" data-wa>WhatsApp</button>` : ""}<button class="btn" data-ok>Pronto</button>`;
+  const foot = `<button class="btn sec" data-print>${ic("imprimir")} PDF</button>${isP && p.whatsapp ? `<button class="btn sec" data-wa>WhatsApp</button>` : ""}<button class="btn" data-ok>Pronto</button>`;
   const s = sheet({ title: isP ? "Plano alimentar" : "Recordatório 24h", body: body(), foot, onClose: () => { St.save(); refresh(); },
     onMount: el => {
       el.oninput = e => { const t = e.target, d = t.dataset;
@@ -204,7 +207,7 @@ function addFood(r, after) {
 function planText(p, x) {
   return `*${x.titulo}* — ${p.nome.split(" ")[0]}\n\n${x.refeicoes.map(r => `*${r.nome}* (${r.hora})\n${r.itens.map(i => `• ${i.nome}${i.medida ? " — " + i.medida : i.g ? " — " + i.g + " g" : ""}`).join("\n")}${r.subs ? `\n_Pode trocar por:_ ${r.subs.replace(/\n/g, "; ")}` : ""}`).join("\n\n")}${x.orient ? `\n\n*Orientações*\n${x.orient}` : ""}\n\n${St.S.perfil.nome} · ${St.S.perfil.crn}`;
 }
-function cab() { const P = St.S.perfil; return `<div style="display:flex;justify-content:space-between;border-bottom:2px solid #e3a92b;padding-bottom:8px;margin-bottom:14px"><div><b style="font-size:16pt">${esc(P.nome)}</b><br>Nutricionista · ${esc(P.crn)}<br>${esc(P.especialidade || "")}</div><div style="text-align:right;font-size:10pt">${esc(P.endereco || "")}<br>${esc(P.cidade || "")}<br>@${esc(P.instagram || "")} · ${esc(P.whatsapp || "")}</div></div>`; }
+function cab() { const P = St.S.perfil; return `<div style="display:flex;justify-content:space-between;border-bottom:1px solid #b8955a;padding-bottom:8px;margin-bottom:14px"><div><b style="font-size:16pt">${esc(P.nome)}</b><br>Nutricionista · ${esc(P.crn)}<br>${esc(P.especialidade || "")}</div><div style="text-align:right;font-size:10pt">${esc(P.endereco || "")}<br>${esc(P.cidade || "")}<br>@${esc(P.instagram || "")} · ${esc(P.whatsapp || "")}</div></div>`; }
 function printPlan(p, x, isP) {
   const tt = T.totals(x.refeicoes.flatMap(r => r.itens));
   printHTML(`${cab()}<h1 style="font-size:18pt">${esc(x.titulo)}</h1><p>Paciente: <b>${esc(p.nome)}</b> · ${esc(fmtDL(x.data))}</p>
@@ -218,7 +221,7 @@ function printPlan(p, x, isP) {
 function evolucao(el, p, refresh) {
   const E = p.evolucao.slice().sort((a, b) => b.data.localeCompare(a.data));
   el.innerHTML = `${field("txt", "Anotação de hoje", "", { type: "textarea", attrs: 'rows="4" placeholder="Como ela chegou, o que mudou, conduta, próximos passos…"' })}<button class="btn block" id="sv">Salvar anotação</button>
-    <div class="list">${E.map(x => `<div class="card line"><div class="row"><b class="sp">${esc(fmtDL(x.data))}</b><button class="btn sec sm" data-ee="${x.id}" aria-label="Editar">✏️</button> <button class="btn sec sm" data-de="${x.id}" aria-label="Apagar">✕</button></div><p>${nl2br(x.txt)}</p></div>`).join("") || `<p class="muted">Sem anotações.</p>`}</div>`;
+    <div class="list">${E.map(x => `<div class="card line"><div class="row"><b class="sp">${esc(fmtDL(x.data))}</b><button class="btn sec sm" data-ee="${x.id}" aria-label="Editar">${ic("lapis")}</button> <button class="btn sec sm" data-de="${x.id}" aria-label="Apagar">${ic("fechar")}</button></div><p>${nl2br(x.txt)}</p></div>`).join("") || `<p class="muted">Sem anotações.</p>`}</div>`;
   $("#sv", el).onclick = () => { const t = $("[name=txt]", el).value.trim(); if (!t) return; p.evolucao.push({ id: St.uid("ev"), data: St.today(), txt: t }); St.save(); toast("Anotado"); refresh(); };
   el.onclick = async e => { const d = e.target.closest("[data-de]"); if (d) { e.stopPropagation(); if (await ask("Apagar esta anotação?", { danger: true, ok: "Apagar" })) { St.removeById(p.evolucao, d.dataset.de); St.save(); refresh(); } return; }
     const ed = e.target.closest("[data-ee]"); if (!ed) return; e.stopPropagation(); const x = St.byId(p.evolucao, ed.dataset.ee);
@@ -239,5 +242,5 @@ function docs(el, p) {
     <div class="list">${Object.entries(D).map(([k, [t]]) => `<button class="it" data-doc="${k}" style="grid-template-columns:1fr auto"><span class="t"><b>${t}</b></span><span>›</span></button>`).join("")}</div>`;
   el.onclick = e => { const b = e.target.closest("[data-doc]"); if (!b) return; e.stopPropagation(); const [t, f] = D[b.dataset.doc];
     sheet({ title: t, body: `<p class="small muted" style="margin-top:8px">Você pode editar o texto abaixo antes de gerar.</p><div id="dc" contenteditable="true" class="card line" style="min-height:200px">${f()}</div>`,
-      foot: `<button class="btn block" id="pr">🖨️ Gerar PDF</button>`, onMount: z => { $("#pr", z).onclick = () => printHTML(`${cab()}<h1 style="font-size:18pt;text-align:center">${esc(t)}</h1>${$("#dc", z).innerHTML}<p style="margin-top:20px">${esc(P.cidade || "Salvador - BA")}, ${esc(hoje)}.</p><p style="margin-top:50px;text-align:center">_______________________________<br>${esc(P.nome)}<br>Nutricionista · ${esc(P.crn)}</p>`); } }); };
+      foot: `<button class="btn block" id="pr">${ic("imprimir")} Gerar PDF</button>`, onMount: z => { $("#pr", z).onclick = () => printHTML(`${cab()}<h1 style="font-size:18pt;text-align:center">${esc(t)}</h1>${$("#dc", z).innerHTML}<p style="margin-top:20px">${esc(P.cidade || "Salvador - BA")}, ${esc(hoje)}.</p><p style="margin-top:50px;text-align:center">_______________________________<br>${esc(P.nome)}<br>Nutricionista · ${esc(P.crn)}</p>`); } }); };
 }

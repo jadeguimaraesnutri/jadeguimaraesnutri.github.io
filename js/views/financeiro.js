@@ -1,6 +1,7 @@
 import * as St from "../store.js";
 import { esc, $, sheet, closeSheet, toast, ask, field, select, formData, fmtMoney, parseMoney, fmtD, mesNome, download, printHTML } from "../ui.js";
 import { cobrar, setPago } from "../clinic.js";
+import { ic } from "../icons.js";
 
 let ym = null;
 const CAT_E = ["Consultas", "Pacotes", "Parcerias", "Cursos/palestras", "Outros"];
@@ -25,8 +26,8 @@ export function render(root) {
     <figure style="margin:14px 0"><svg viewBox="0 0 330 130" style="width:100%;height:auto" role="img" aria-label="Entradas e saídas dos últimos 6 meses">${serie.map((x, i) => { const X = 10 + i * 54, he = x.e / mx * 90, hs = x.s / mx * 90; return `<rect x="${X}" y="${100 - he}" width="20" height="${he}" rx="3" fill="var(--leaf)"/><rect x="${X + 22}" y="${100 - hs}" width="20" height="${hs}" rx="3" fill="var(--red)" opacity=".7"/><text x="${X + 21}" y="118" font-size="11" text-anchor="middle" fill="currentColor">${["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"][Number(x.m.slice(5)) - 1]}</text>`; }).join("")}</svg>
       <figcaption class="small muted">Verde: entradas · vermelho: saídas</figcaption></figure>
     ${aRec.length ? `<div class="warnbox"><b>A receber: ${fmtMoney(aRec.reduce((a, e) => a + Number(e.valor), 0))}</b>${aRec.map(e => `<div class="row" style="margin-top:6px"><span class="sp small">${esc(e.titulo)} · ${esc(fmtD(e.inicio.slice(0, 10)))} · ${fmtMoney(e.valor)}</span><button class="btn sec sm" data-cob="${e.id}">Cobrar</button><button class="btn ok sm" data-pg="${e.id}">Pago</button></div>`).join("")}</div>` : ""}
-    <div class="grid2" style="margin-top:12px"><button class="btn ok" id="ne">＋ Entrada</button><button class="btn sec" id="ns">－ Saída</button><button class="btn sec" id="pix">💸 Cobrar Pix</button><button class="btn sec" id="csv">⬇︎ Planilha do mês</button></div>
-    ${St.S.nuvem.ativo && St.S.integ.mercadopago === "ok" ? `<button class="btn sec block" id="sync" style="margin-top:8px">↻ Sincronizar pagamentos do Mercado Pago</button>` : ""}
+    <div class="grid2" style="margin-top:12px"><button class="btn ok" id="ne">＋ Entrada</button><button class="btn sec" id="ns">－ Saída</button><button class="btn sec" id="pix">${ic("pix")} Cobrar Pix</button><button class="btn sec" id="csv">${ic("baixar")} Planilha do mês</button></div>
+    ${St.S.nuvem.ativo && St.S.integ.mercadopago === "ok" ? `<button class="btn sec block" id="sync" style="margin-top:8px">${ic("atualizar")} Sincronizar pagamentos do Mercado Pago</button>` : ""}
     <h2>Lançamentos</h2>
     <div class="list">${F.map(f => `<button class="it" data-f="${f.id}" style="grid-template-columns:54px 1fr auto"><span class="d"><b style="font-size:18px">${f.data.slice(8, 10)}</b></span><span class="t"><b>${esc(f.desc || f.cat)}</b><small>${esc(f.cat || "")}${f.forma ? " · " + esc(f.forma) : ""}</small></span><b style="color:${f.tipo === "entrada" ? "var(--leaf)" : "var(--red)"}">${f.tipo === "entrada" ? "+" : "−"}${fmtMoney(f.valor)}</b></button>`).join("") || `<p class="muted">Nada lançado neste mês.</p>`}</div>
     <div class="hint small" style="margin-top:14px"><b>Dica:</b> separe uma conta só para o consultório (pode ser uma conta digital gratuita). Fica muito mais fácil ver se o consultório está dando lucro e declarar o imposto de renda.</div>
@@ -59,14 +60,16 @@ function lanc(f, refresh, isNew = false) {
 function recibo(f) {
   const P = St.S.perfil, pac = f.pacienteId ? St.byId(St.S.pacientes, f.pacienteId) : null;
   const ext = n => { try { return n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }); } catch (e) { return n; } };
-  printHTML(`<div style="border-bottom:2px solid #e3a92b;padding-bottom:8px;margin-bottom:24px"><b style="font-size:16pt">${esc(P.nome)}</b><br>Nutricionista · ${esc(P.crn)}<br>${esc(P.endereco)} · ${esc(P.cidade)}</div>
+  printHTML(`<div style="border-bottom:1px solid #b8955a;padding-bottom:8px;margin-bottom:24px"><b style="font-size:16pt">${esc(P.nome)}</b><br>Nutricionista · ${esc(P.crn)}<br>${esc(P.endereco)} · ${esc(P.cidade)}</div>
     <h1 style="text-align:center;font-size:20pt">RECIBO</h1><p style="text-align:right;font-size:16pt"><b>${ext(Number(f.valor))}</b></p>
     <p style="font-size:13pt;line-height:1.8">Recebi de <b>${esc(pac ? pac.nome : "______________________________")}</b> a importância de <b>${ext(Number(f.valor))}</b>, referente a ${esc(f.desc || "serviços de nutrição")}, paga via ${esc(f.forma || "pix")} em ${esc(fmtD(f.data))}.</p>
     <p style="margin-top:20px">${esc(P.cidade)}, ${esc(new Date(f.data + "T12:00").toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric" }))}.</p>
     <p style="margin-top:60px;text-align:center">_______________________________<br>${esc(P.nome)}<br>${esc(P.crn)}</p>`);
 }
+// data do pagamento no dia de Salvador (o Mercado Pago manda em horário universal)
+function diaLocal(s) { const d = new Date(s || ""); if (isNaN(d)) return St.today(); const b = new Date(d.getTime() - 3 * 3600e3); return b.toISOString().slice(0, 10); }
 function csv(F) {
-  const q = s => { let t = String(s ?? ""); if (/^[=+\-@]/.test(t)) t = "'" + t; return `"${t.replace(/"/g, '""')}"`; };
+  const q = s => { let t = String(s ?? ""); if (/^[=+\-@\t\r]/.test(t)) t = "'" + t; return `"${t.replace(/"/g, '""')}"`; };
   const L = [["Data", "Tipo", "Descrição", "Categoria", "Forma", "Valor"].join(";"), ...F.map(f => [f.data, f.tipo, q(f.desc), q(f.cat), f.forma || "", String(f.valor).replace(".", ",")].join(";"))];
   download(new Blob(["﻿" + L.join("\r\n")], { type: "text/csv;charset=utf-8" }), `financeiro-${ym}.csv`); toast("Planilha baixada (abre no Excel ou Google Planilhas)");
 }
@@ -78,7 +81,7 @@ async function sync(refresh) {
       const ev = p.ref ? St.byId(St.S.eventos, p.ref) : null;
       if (ev && !(ev.mpId === p.id && Number(p.valor) >= Number(ev.valor || 0))) { toast("Um pagamento não bate com a consulta: confira no Mercado Pago", 4000); continue; }
       if (ev) { ev.pago = true; const ja = St.S.fin.find(f => f.eventoId === ev.id); if (ja) { ja.mpId = p.id; continue; } }
-      St.S.fin.push({ id: St.uid("f"), tipo: "entrada", data: (p.pago_em || p.criado || "").slice(0, 10) || St.today(), valor: Number(p.valor), desc: p.descricao || "Pix Mercado Pago", cat: "Consultas", pacienteId: ev?.pacienteId || "", eventoId: ev?.id || "", pago: true, forma: "pix", mpId: p.id });
+      St.S.fin.push({ id: St.uid("f"), tipo: "entrada", data: diaLocal(p.pago_em || p.criado), valor: Number(p.valor), desc: p.descricao || "Pix Mercado Pago", cat: "Consultas", pacienteId: ev?.pacienteId || "", eventoId: ev?.id || "", pago: true, forma: "pix", mpId: p.id });
       n++;
     }
     St.save(); toast(n ? `${n} pagamento(s) novo(s) registrado(s)` : "Nenhum pagamento novo"); refresh();

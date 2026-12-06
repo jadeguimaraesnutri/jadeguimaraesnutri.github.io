@@ -1,15 +1,20 @@
-// Jade Nutri · recebe o aviso do Mercado Pago quando um Pix é pago e registra na nuvem.
-// Desligue "Verify JWT" desta função. Segredos: OWNER_ID, MP_ACCESS_TOKEN e (recomendado) MP_WEBHOOK_SECRET.
+// JG NUTRI · recebe o aviso do Mercado Pago quando um Pix é pago e registra na nuvem.
+// Desligue "Verify JWT" desta função. Segredos obrigatórios: OWNER_ID, MP_ACCESS_TOKEN e MP_WEBHOOK_SECRET.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 async function assinaturaOk(req: Request, dataId: string) {
-  const segredo = Deno.env.get("MP_WEBHOOK_SECRET"); if (!segredo) return true;
+  const segredo = Deno.env.get("MP_WEBHOOK_SECRET"); if (!segredo) return false;
   const sig = req.headers.get("x-signature") ?? "", rid = req.headers.get("x-request-id") ?? "";
   const parts = Object.fromEntries(sig.split(",").map((p) => p.trim().split("=")));
+  // aviso velho (mais de 5 min) é recusado: evita reenvio de um aviso antigo
+  const ts = Number(parts.ts); if (!ts || Math.abs(Date.now() - (ts > 1e12 ? ts : ts * 1000)) > 5 * 60 * 1000) return false;
   const manifest = `id:${dataId.toLowerCase()};request-id:${rid};ts:${parts.ts};`;
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(segredo), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const mac = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(manifest)));
-  return [...mac].map((b) => b.toString(16).padStart(2, "0")).join("") === parts.v1;
+  const calc = [...mac].map((b) => b.toString(16).padStart(2, "0")).join(""), rec = String(parts.v1 ?? "");
+  if (calc.length !== rec.length) return false;
+  let dif = 0; for (let i = 0; i < calc.length; i++) dif |= calc.charCodeAt(i) ^ rec.charCodeAt(i); // comparação em tempo constante
+  return dif === 0;
 }
 
 Deno.serve(async (req) => {

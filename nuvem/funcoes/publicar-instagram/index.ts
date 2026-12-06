@@ -1,15 +1,17 @@
-// Jade Nutri · publica no Instagram na hora agendada (chamada pelo relógio da nuvem a cada 5 min).
+// JG NUTRI · publica no Instagram na hora agendada (chamada pelo relógio da nuvem a cada 5 min).
 // Segredos necessários (Edge Functions → Secrets): CRON_SECRET e OWNER_ID (ID da conta da Jade). SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY já existem.
 import { createClient } from "npm:@supabase/supabase-js@2";
 const G = "https://graph.instagram.com/v21.0";
 
 Deno.serve(async (req) => {
   if (req.headers.get("x-cron-secret") !== Deno.env.get("CRON_SECRET")) return new Response("proibido", { status: 401 });
+  const dono = Deno.env.get("OWNER_ID");
+  if (!dono) return new Response("configure o segredo OWNER_ID", { status: 500 });
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   const log: string[] = [];
 
   // 1) Renova o token do Instagram a cada ~50 dias (ele vence em 60)
-  const { data: contas } = await sb.from("instagram_conta").select("*");
+  const { data: contas } = await sb.from("instagram_conta").select("*").eq("user_id", dono);
   for (const c of contas ?? []) {
     if (Date.now() - new Date(c.renovado).getTime() > 50 * 864e5) {
       const r = await fetch(`https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token&access_token=${c.token}`);
@@ -24,8 +26,7 @@ Deno.serve(async (req) => {
   for (const a of fila ?? []) {
     const c = conta.get(a.user_id);
     if (!c) { await sb.from("agendamentos").update({ status: "erro", erro: "Instagram não conectado" }).eq("id", a.id); continue; }
-    const dono = Deno.env.get("OWNER_ID");
-    if ((dono && a.user_id !== dono) || !String(a.arquivo).startsWith(a.user_id + "/")) { await sb.from("agendamentos").update({ status: "erro", erro: "não autorizado" }).eq("id", a.id); continue; }
+    if (a.user_id !== dono || !String(a.arquivo).startsWith(a.user_id + "/")) { await sb.from("agendamentos").update({ status: "erro", erro: "não autorizado" }).eq("id", a.id); continue; }
     try {
       if (a.status === "agendado") {
         const { data: s } = await sb.storage.from("videos").createSignedUrl(a.arquivo, 3600);

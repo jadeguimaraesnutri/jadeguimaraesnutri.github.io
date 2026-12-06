@@ -1,5 +1,6 @@
 import * as St from "../store.js";
 import { esc, $, sheet, closeSheet, toast, ask, field, formData, fmtMoney, parseMoney } from "../ui.js";
+import { ic } from "../icons.js";
 
 const PLANO = [
   ["Mês 1 · Começar", ["Instalar o app e configurar consultas e Pix", "Arrumar a bio do Instagram: quem você ajuda + link de agendamento", "Postar 5x por semana seguindo o calendário", "Responder todos os comentários na primeira hora"]],
@@ -35,17 +36,17 @@ export function render(root) {
   const atual = P.findIndex(m => m.itens.some(x => !x.feito));
   root.innerHTML = `<div class="top"><div class="wrap"><h1>Plano de carreira</h1><p>Um passo de cada vez para virar referência em saúde da mulher.</p></div></div>
   <div class="wrap">
-    <div class="card"><div class="row"><h3 class="sp">Metas</h3><button class="btn sec sm" id="em">✏️ Editar</button></div>
+    <div class="card"><div class="row"><h3 class="sp">Metas</h3><button class="btn sec sm" id="em">${ic("lapis")} Editar</button></div>
       <p class="small">Consultas este mês: <b>${consMes}</b>${M.pacientesMes ? ` de ${esc(M.pacientesMes)}` : ""}</p><div class="bar"><i style="width:${pct(consMes, Number(M.pacientesMes))}%"></i></div>
       <p class="small" style="margin-top:8px">Faturamento este mês: <b>${fmtMoney(fatMes)}</b>${M.faturamento ? ` de ${fmtMoney(parseMoney(M.faturamento))}` : ""}</p><div class="bar"><i style="width:${pct(fatMes, parseMoney(M.faturamento))}%"></i></div>
       <p class="small" style="margin-top:8px">Seguidores: <b>${esc(M.atuaisSeguidores || "—")}</b>${M.seguidores ? ` de ${esc(M.seguidores)}` : ""}</p><div class="bar"><i style="width:${pct(Number(M.atuaisSeguidores), Number(M.seguidores))}%"></i></div></div>
     <p class="small muted">${feitos} de ${tot} passos feitos. O plano é seu: edite, apague ou crie etapas como quiser.</p>
     ${P.map((m, i) => `<details class="card line" ${i === atual ? "open" : ""}><summary><b>${esc(m.titulo)}</b> <small class="muted">${m.itens.filter(x => x.feito).length}/${m.itens.length}</small></summary>
       ${m.itens.map((x, j) => `<label class="ck"><input type="checkbox" data-c="${i}.${j}" ${x.feito ? "checked" : ""}> ${esc(x.txt)}</label>`).join("")}
-      <div class="row wrapr" style="margin-top:6px"><button class="btn sec sm" data-ed="${i}">✏️ Editar etapa</button><button class="btn sec sm" data-rm="${i}" style="color:var(--red)">Excluir etapa</button></div></details>`).join("")}
+      <div class="row wrapr" style="margin-top:6px"><button class="btn sec sm" data-ed="${i}">${ic("lapis")} Editar etapa</button><button class="btn sec sm" data-rm="${i}" style="color:var(--red)">Excluir etapa</button></div></details>`).join("")}
     <div class="grid2" style="margin-top:12px"><button class="btn sec" id="nova">＋ Nova etapa</button><button class="btn sec" id="orig">Voltar ao plano original</button></div>
   </div>`;
-  root.onchange = e => { const c = e.target.dataset.c; if (c) { const [i, j] = c.split(".").map(Number); P[i].itens[j].feito = e.target.checked; St.save(); if (e.target.checked) toast("Mais um passo 🤎"); } };
+  root.onchange = e => { const c = e.target.dataset.c; if (c) { const [i, j] = c.split(".").map(Number); P[i].itens[j].feito = e.target.checked; St.save(); if (e.target.checked) toast("Mais um passo"); } };
   const editar = (m, isNew) => sheet({ title: isNew ? "Nova etapa" : "Editar etapa", body: `${field("titulo", "Nome da etapa", m.titulo)}${field("itens", "Passos (um por linha)", m.itens.map(x => x.txt).join("\n"), { type: "textarea", attrs: 'rows="8"' })}`,
     foot: `<button class="btn block" id="ok">Salvar</button>`,
     onMount: el => { $("#ok", el).onclick = () => { const f = formData(el); if (!f.titulo) return toast("Dê um nome à etapa");

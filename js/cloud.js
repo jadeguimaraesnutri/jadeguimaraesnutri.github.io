@@ -2,9 +2,19 @@
 // Instagram automático e Pix com confirmação automática. Tudo fica desligado até a Jade ativar.
 import * as St from "./store.js";
 
+// A sessão da nuvem fica dentro dos dados criptografados do app (não no armazenamento aberto do navegador).
+// Enquanto o app está trancado (logo depois de voltar do login do Google), fica só na memória.
 const LS = "jn-sb";
-const lsGet = () => { try { return JSON.parse(localStorage.getItem(LS) || "null"); } catch (e) { return null; } };
-const lsSet = v => { try { v ? localStorage.setItem(LS, JSON.stringify(v)) : localStorage.removeItem(LS); } catch (e) {} };
+let pend = null;
+const lsGet = () => {
+  if (!St.isOpen()) return pend;
+  const N = St.S.nuvem; let mudou = false;
+  if (pend) { N.sessao = pend; pend = null; mudou = true; }
+  try { const antigo = localStorage.getItem(LS); if (antigo) { if (!N.sessao) N.sessao = JSON.parse(antigo); localStorage.removeItem(LS); mudou = true; } } catch (e) {}
+  if (mudou) St.save();
+  return N.sessao || null;
+};
+const lsSet = v => { if (St.isOpen()) { St.S.nuvem.sessao = v || null; St.save(); } else pend = v || null; try { localStorage.removeItem(LS); } catch (e) {} };
 
 export const cfg = () => St.S?.nuvem || {};
 export const configured = () => !!(cfg().url && cfg().anon);
@@ -66,6 +76,9 @@ async function req(path, { method = "GET", body, headers = {}, raw = false } = {
   return j;
 }
 const rest = (t, o) => req("/rest/v1/" + t, o);
+
+// Primeiro login vira a dona da nuvem; qualquer outra conta Google fica sem acesso a nada (ver setup.sql)
+export async function reivindicar() { return !!(await rest("rpc/reivindicar", { method: "POST", body: {} })); }
 
 // Testa se o endereço e a chave estão certos e se o SQL foi rodado
 export async function ping() {

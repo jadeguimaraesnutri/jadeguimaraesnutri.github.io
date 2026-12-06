@@ -1,6 +1,7 @@
 // Consultório: configuração inicial, horários livres, consultas, cobrança Pix, lembretes de WhatsApp, .ics
 import * as St from "./store.js";
 import { esc, $, $$, sheet, swapSheet, closeSheet, toast, ask, copy, field, select, formData, fmtDL, fmtD, fmtMoney, parseMoney, pd, iso, addDays, waLink, onlyDigits, download, term } from "./ui.js";
+import { ic } from "./icons.js";
 
 const WDN = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
 export const C = () => St.S.consultorio;
@@ -9,7 +10,7 @@ export const C = () => St.S.consultorio;
 export function setupConsultorio(onDone, swap = false, next = null) {
   const c = C();
   (swap ? swapSheet : sheet)({ title: "Configurar consultas", body: `
-    <p style="margin-top:8px">Vamos deixar suas consultas prontas. Leva 2 minutos e você pode mudar tudo depois em Pacientes → ⚙︎.</p>
+    <p style="margin-top:8px">Vamos deixar suas consultas prontas. Leva 2 minutos e você pode mudar tudo depois em Pacientes → ${ic("ajustes")}.</p>
     <h3>Como você atende?</h3>
     <label class="ck"><input type="checkbox" name="presencial" ${c.modalidades.presencial ? "checked" : ""}> Presencial</label>
     <label class="ck"><input type="checkbox" name="online" ${c.modalidades.online ? "checked" : ""}> Online (vídeo, link gerado sozinho)</label>
@@ -34,7 +35,7 @@ export function setupConsultorio(onDone, swap = false, next = null) {
       c.valor = f.valor; c.valorRetorno = f.valorRetorno; c.inicio = f.inicio || "08:00"; c.fim = f.fim || "18:00"; c.duracao = Number(f.duracao) || 60; c.almoco = f.almoco;
       for (const d of [0, 1, 2, 3, 4, 5, 6]) c.dias[d] = !!f["d" + d];
       c.pix = { ...c.pix, tipo: f.ptipo, chave: f.pchave, nome: f.pnome };
-      c.configurado = true; St.save(); toast("Consultas configuradas 🎉"); onDone && onDone(); if (next) next(true); else closeSheet();
+      c.configurado = true; St.save(); toast("Consultas configuradas"); onDone && onDone(); if (next) next(true); else closeSheet();
     }; } });
 }
 // then(swap): swap=true quando deve trocar a janela de configuração pela próxima
@@ -64,13 +65,13 @@ export function freeSlots(dias = 14, from = St.today()) {
   return out;
 }
 export function freeSlotsText(dias = 7) {
-  const s = freeSlots(dias); if (!s.length) return "No momento minha agenda está cheia para os próximos dias. Posso te colocar na lista de espera? 🤎";
+  const s = freeSlots(dias); if (!s.length) return "No momento minha agenda está cheia para os próximos dias. Posso te colocar na lista de espera?";
   const by = {}; for (const x of s) (by[x.slice(0, 10)] = by[x.slice(0, 10)] || []).push(x.slice(11));
-  return `Oi! Esses são meus horários livres 🗓️\n\n${Object.entries(by).map(([d, hs]) => `*${fmtDL(d)}*: ${hs.join(", ")}`).join("\n")}\n\nMe diz qual fica melhor pra você! ${C().modalidades.online && C().modalidades.presencial ? "Atendo presencial e online." : C().modalidades.online ? "Atendimento online." : ""}`;
+  return `Oi! Esses são meus horários livres:\n\n${Object.entries(by).map(([d, hs]) => `*${fmtDL(d)}*: ${hs.join(", ")}`).join("\n")}\n\nMe diz qual fica melhor pra você! ${C().modalidades.online && C().modalidades.presencial ? "Atendo presencial e online." : C().modalidades.online ? "Atendimento online." : ""}`;
 }
 
 // ---------- consulta ----------
-export const jitsi = () => `https://meet.jit.si/JadeNutri-${crypto.getRandomValues(new Uint32Array(2)).join("")}`;
+export const jitsi = () => `https://meet.jit.si/JGNutri-${crypto.getRandomValues(new Uint32Array(2)).join("")}`;
 function fill(msg, e, pac) {
   const local = e.modalidade === "online" ? `Link da chamada: ${e.link}` : `Endereço: ${St.S.perfil.endereco}.`;
   return String(msg || "").replaceAll("{nome}", (pac?.nome || e.titulo || "").split(" ")[0]).replaceAll("{quando}", `${fmtDL(e.inicio.slice(0, 10))} às ${e.inicio.slice(11, 16)}`)
@@ -100,18 +101,16 @@ export function newConsulta({ pacienteId = "", dia = St.today(), hora = "", onDo
         $("#ok", el).onclick = () => {
           const f = formData(el);
           let pid = f.pac;
-          if (!pid) {
-            if (!f.nome) return toast("Escreva o nome da paciente");
-            const np = newPatient({ nome: f.nome, whatsapp: onlyDigits(f.whats) }); pid = np.id;
-          }
+          if (!pid && !f.nome) return toast("Escreva o nome da paciente");
           if (!f.dia || !f.hora) return toast("Escolha dia e horário");
+          if (!pid) { const np = newPatient({ nome: f.nome, whatsapp: onlyDigits(f.whats) }); pid = np.id; }
           const pac = St.byId(St.S.pacientes, pid);
           const ini = `${f.dia}T${f.hora}`, fimMin = hm(f.hora) + (Number(c.duracao) || 60);
           const conflito = busy(f.dia).some(([s, e]) => hm(f.hora) < e && fimMin > s);
           const ev = { id: St.uid("e"), tipo: "consulta", titulo: pac.nome, inicio: ini, fim: `${f.dia}T${tm(Math.min(fimMin, 1439))}`, pacienteId: pid, modalidade: f.mod,
             link: f.mod === "online" ? jitsi() : "", status: "marcada", valor: parseMoney(f.valor), pago: false, retorno: f.tipo === "retorno", obs: f.obs };
           St.S.eventos.push(ev); St.save();
-          toast(conflito ? "Marcada (atenção: bate com outro compromisso)" : "Consulta marcada ✅", 3000);
+          toast(conflito ? "Marcada (atenção: bate com outro compromisso)" : "Consulta marcada", 3000);
           onDone && onDone(ev);
           openEvent(ev.id, onDone, true);
         };
@@ -146,26 +145,26 @@ export function openEvent(id, onChange, swap = false) {
   (swap ? swapSheet : sheet)({ title: isC ? "Consulta" : "Compromisso", body: `
     <h2 style="margin-top:10px">${esc(e.titulo)}</h2>
     <p><b>${esc(fmtDL(e.inicio.slice(0, 10)))}</b> · ${e.inicio.slice(11, 16)}${e.fim ? "–" + e.fim.slice(11, 16) : ""}</p>
-    ${isC ? `<div class="chips"><span class="pill">${e.modalidade === "online" ? "Online" : "Presencial"}</span><span class="pill o">${ST_EV[e.status] || e.status}</span>${e.valor ? `<span class="pill o">${fmtMoney(e.valor)} ${e.pago ? "· pago ✓" : "· a receber"}</span>` : ""}${e.retorno ? `<span class="pill o">Retorno</span>` : ""}</div>` : ""}
-    ${e.local ? `<p>📍 ${esc(e.local)}</p>` : ""}${e.obs ? `<p class="muted">${esc(e.obs)}</p>` : ""}
+    ${isC ? `<div class="chips"><span class="pill">${e.modalidade === "online" ? "Online" : "Presencial"}</span><span class="pill o">${ST_EV[e.status] || e.status}</span>${e.valor ? `<span class="pill o">${fmtMoney(e.valor)} ${e.pago ? "· pago" : "· a receber"}</span>` : ""}${e.retorno ? `<span class="pill o">Retorno</span>` : ""}</div>` : ""}
+    ${e.local ? `<p>${ic("mapa")} ${esc(e.local)}</p>` : ""}${e.obs ? `<p class="muted">${esc(e.obs)}</p>` : ""}
     ${isC ? `<div class="grid2" style="margin-top:12px">
-      ${pac?.whatsapp ? `<button class="btn" data-a="conf">💬 Confirmar no WhatsApp</button>` : `<button class="btn sec" data-a="conf">💬 Mensagem de confirmação</button>`}
-      ${e.modalidade === "online" ? `<a class="btn" href="${esc(e.link)}" target="_blank" rel="noopener">🎥 Entrar na chamada</a>` : `<button class="btn sec" data-a="mapa">🗺️ Endereço</button>`}
-      ${pac ? `<a class="btn sec" href="#/paciente/${encodeURIComponent(pac.id)}">♡ Ficha da paciente</a>` : ""}
-      <button class="btn sec" data-a="pix">💸 Cobrar no Pix</button>
-      <button class="btn sec" data-a="ok">✓ Foi realizada</button>
+      ${pac?.whatsapp ? `<button class="btn" data-a="conf">${ic("mensagem")} Confirmar no WhatsApp</button>` : `<button class="btn sec" data-a="conf">${ic("mensagem")} Mensagem de confirmação</button>`}
+      ${e.modalidade === "online" ? `<a class="btn" href="${esc(e.link)}" target="_blank" rel="noopener">${ic("camera")} Entrar na chamada</a>` : `<button class="btn sec" data-a="mapa">${ic("mapa")} Endereço</button>`}
+      ${pac ? `<a class="btn sec" href="#/paciente/${encodeURIComponent(pac.id)}">${ic("ficha")} Ficha da paciente</a>` : ""}
+      <button class="btn sec" data-a="pix">${ic("pix")} Cobrar no Pix</button>
+      <button class="btn sec" data-a="ok">${ic("ok")} Foi realizada</button>
       <button class="btn sec" data-a="faltou">Faltou</button>
-      <button class="btn sec" data-a="ics">📅 Pôr na agenda do celular</button>
+      <button class="btn sec" data-a="ics">${ic("agenda")} Pôr na agenda do celular</button>
       <button class="btn sec" data-a="pago">${e.pago ? "Desmarcar pago" : "Marcar como pago"}</button></div>
       ${e.modalidade === "online" ? `<div class="hint small">O link do Jitsi é grátis, sem cadastro e sem limite de tempo. A paciente só toca no link (no celular, ele pede para instalar o app Jitsi Meet, também grátis).</div>` : ""}` :
-      `<div class="grid2" style="margin-top:12px"><button class="btn sec" data-a="ics">📅 Pôr na agenda do celular</button></div>`}
-    <div class="row wrapr" style="margin-top:14px"><button class="btn sec sm" data-a="edit">✏️ Editar</button><button class="btn sec sm" data-a="cancel">Cancelar</button><button class="btn sec sm" data-a="del" style="color:var(--red)">Excluir</button></div>`,
+      `<div class="grid2" style="margin-top:12px"><button class="btn sec" data-a="ics">${ic("agenda")} Pôr na agenda do celular</button></div>`}
+    <div class="row wrapr" style="margin-top:14px"><button class="btn sec sm" data-a="edit">${ic("lapis")} Editar</button><button class="btn sec sm" data-a="cancel">Cancelar</button><button class="btn sec sm" data-a="del" style="color:var(--red)">Excluir</button></div>`,
     onMount: el => el.onclick = async ev => {
       const b = ev.target.closest("[data-a]"); if (!b) return; const a = b.dataset.a;
       const redo = () => { onChange && onChange(); openEvent(e.id, onChange, true); };
       if (a === "conf") { const msg = confirmMsg(e, pac); if (pac?.whatsapp) window.open(waLink(pac.whatsapp, msg), "_blank", "noopener"); else copy(msg, "Mensagem copiada"); if (e.status === "marcada") { e.status = "confirmada"; St.save(); redo(); } }
       if (a === "mapa") window.open("https://www.google.com/maps/search/" + encodeURIComponent(St.S.perfil.endereco + ", " + St.S.perfil.cidade), "_blank", "noopener");
-      if (a === "ok") { e.status = "realizada"; St.save(); toast("Consulta registrada 🤎"); redo(); }
+      if (a === "ok") { e.status = "realizada"; St.save(); toast("Consulta registrada"); redo(); }
       if (a === "faltou") { e.status = "faltou"; St.save(); redo(); }
       if (a === "cancel") { if (await ask("Cancelar este horário?")) { e.status = "cancelada"; St.save(); redo(); } }
       if (a === "del") { if (await ask("Excluir da agenda?", { ok: "Excluir", danger: true })) { St.removeById(St.S.eventos, e.id); St.save(); closeSheet(); onChange && onChange(); } }
@@ -198,7 +197,7 @@ export function moveEvent(e, after) {
         const fin = St.S.fin.find(x => x.eventoId === e.id); if (fin) fin.valor = e.valor;
         if (mudouHora && e.status === "confirmada") e.status = "marcada";
       } else { e.tipo = f.tipo; e.titulo = f.titulo || e.titulo; e.local = f.local; }
-      St.save(); toast(mudouHora && isC ? "Salvo. Avise a paciente do novo horário 😉" : "Salvo"); after && after();
+      St.save(); toast(mudouHora && isC ? "Salvo. Avise a paciente do novo horário" : "Salvo"); after && after();
     }; } });
 }
 export function setPago(e, pago, forma = "pix") {
@@ -230,18 +229,18 @@ export async function cobrar({ valor, desc = "Consulta de nutrição", pac = nul
     onMount: el => {
       const vi = $("[name=v]", el); vi.onchange = async () => { v = parseMoney(vi.value); try { r = await build(); s.update(body()); } catch (e) { toast(e.message); } };
       $("#cp", el).onclick = () => copy(r.code, "Pix copia e cola copiado");
-      const wa = $("#wa", el); if (wa) wa.onclick = () => { copy(r.code, "Código copiado: cole numa 2ª mensagem no WhatsApp"); window.open(waLink(pac.whatsapp, `Oi, ${pac.nome.split(" ")[0]}! Segue o Pix da consulta (${fmtMoney(v)}). Vou mandar o código na próxima mensagem: é só copiar e colar no app do seu banco, na opção "Pix copia e cola" 🤎`), "_blank", "noopener"); };
+      const wa = $("#wa", el); if (wa) wa.onclick = () => { copy(r.code, "Código copiado: cole numa 2ª mensagem no WhatsApp"); window.open(waLink(pac.whatsapp, `Oi, ${pac.nome.split(" ")[0]}! Segue o Pix da consulta (${fmtMoney(v)}). Vou mandar o código na próxima mensagem: é só copiar e colar no app do seu banco, na opção "Pix copia e cola"`), "_blank", "noopener"); };
       $("#rec", el).onclick = () => {
         if (evento) { evento.valor = v; setPago(evento, true); }
         else St.S.fin.push({ id: St.uid("f"), tipo: "entrada", data: St.today(), valor: v, desc, cat: "Consultas", pacienteId: pac?.id || "", pago: true, forma: "pix" });
-        St.save(); window.confete && window.confete(); toast("Recebimento registrado 💰"); if (onPaid) onPaid(); else closeSheet();
+        St.save(); window.confete && window.confete(); toast("Recebimento registrado"); if (onPaid) onPaid(); else closeSheet();
       };
       const mp = $("#mp", el); if (mp) mp.onclick = async () => {
         mp.disabled = true; mp.textContent = "Gerando…";
         try {
           const cl = await import("./cloud.js"); const j = await cl.cobrarPix({ valor: v, descricao: desc, ref: evento?.id || "", email: pac?.email, nome: pac?.nome });
           if (evento) { evento.mpId = j.id; St.save(); }
-          r = { code: j.copiaecola, svg: `<img alt="QR Code Pix" src="data:image/png;base64,${j.qr}" style="width:220px;height:220px">` }; s.update(body().replace(/<button class="btn sec block" id="mp">[^<]*<\/button>/, `<div class="hint">Esse Pix confirma sozinho: quando a paciente pagar, aparece como pago em Financeiro → Sincronizar.</div>`));
+          r = { code: j.copiaecola, svg: `<img alt="QR Code Pix" src="data:image/png;base64,${esc(String(j.qr).replace(/[^A-Za-z0-9+/=]/g, ""))}" style="width:220px;height:220px">` }; s.update(body().replace(/<button class="btn sec block" id="mp">[^<]*<\/button>/, `<div class="hint">Esse Pix confirma sozinho: quando a paciente pagar, aparece como pago em Financeiro → Sincronizar.</div>`));
         } catch (e) { toast(e.message, 4000); mp.disabled = false; mp.textContent = "Tentar de novo"; }
       };
     } });
@@ -249,14 +248,14 @@ export async function cobrar({ valor, desc = "Consulta de nutrição", pac = nul
 
 // ---------- calendário do celular (.ics) ----------
 const icsD = s => s.replace(/[-:]/g, "") + "00";
-const icsT = s => String(s || "").replace(/\\/g, "\\\\").replace(/[,;]/g, m => "\\" + m).replace(/\n/g, "\\n");
+const icsT = s => String(s || "").replace(/\\/g, "\\\\").replace(/[,;]/g, m => "\\" + m).replace(/\r\n|\r|\n/g, "\\n");
 export function ics(evs) {
-  const L = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Jade Nutri//PT-BR", "CALSCALE:GREGORIAN", "BEGIN:VTIMEZONE", "TZID:America/Bahia", "BEGIN:STANDARD", "DTSTART:19700101T000000", "TZOFFSETFROM:-0300", "TZOFFSETTO:-0300", "TZNAME:-03", "END:STANDARD", "END:VTIMEZONE"];
+  const L = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//JG NUTRI//PT-BR", "CALSCALE:GREGORIAN", "BEGIN:VTIMEZONE", "TZID:America/Bahia", "BEGIN:STANDARD", "DTSTART:19700101T000000", "TZOFFSETFROM:-0300", "TZOFFSETTO:-0300", "TZNAME:-03", "END:STANDARD", "END:VTIMEZONE"];
   const stamp = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
   for (const e of evs) {
     const fim = e.fim || e.inicio;
     L.push("BEGIN:VEVENT", `UID:${e.id}@jadenutri`, `DTSTAMP:${stamp}`, `DTSTART;TZID=America/Bahia:${icsD(e.inicio)}`, `DTEND;TZID=America/Bahia:${icsD(fim > e.inicio ? fim : e.inicio)}`,
-      `SUMMARY:${icsT(e.tipo === "consulta" ? "Consulta: " + e.titulo : e.titulo)}`, e.link ? `URL:${e.link}` : "", e.link || e.local ? `LOCATION:${icsT(e.link || e.local)}` : "", e.obs ? `DESCRIPTION:${icsT(e.obs)}` : "",
+      `SUMMARY:${icsT(e.tipo === "consulta" ? "Consulta: " + e.titulo : e.titulo)}`, e.link ? `URL:${String(e.link).replace(/[\r\n]/g, "")}` : "", e.link || e.local ? `LOCATION:${icsT(e.link || e.local)}` : "", e.obs ? `DESCRIPTION:${icsT(e.obs)}` : "",
       "BEGIN:VALARM", "TRIGGER:-PT30M", "ACTION:DISPLAY", "DESCRIPTION:Lembrete", "END:VALARM", "END:VEVENT");
   }
   L.push("END:VCALENDAR");

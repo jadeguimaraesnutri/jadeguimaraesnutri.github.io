@@ -1,6 +1,7 @@
 import * as St from "../store.js";
 import { esc, $, sheet, swapSheet, closeSheet, toast, ask, fmtDL, pd, iso, mesNome, field, formData } from "../ui.js";
 import { sorted, postRow, openPost, editPost, PIL, pil, FMT, STATUS } from "../content.js";
+import { ic } from "../icons.js";
 
 let modo = "cal", ym = null, filtro = "todos";
 
@@ -15,9 +16,9 @@ export function render(root, params = []) {
     <div id="body"></div>
     <div class="grid2" style="margin-top:16px">
       <button class="btn" id="novo">＋ Novo post</button>
-      <a class="btn sec" href="#/ia">✨ Criar com IA</a>
-      <a class="btn sec" href="#/editor">✂︎ Editor de vídeo</a>
-      <a class="btn sec" href="#/bancos">🖼️ Bancos de imagens</a>
+      <a class="btn sec" href="#/ia">${ic("brilho")} Criar com IA</a>
+      <a class="btn sec" href="#/editor">${ic("editar_video")} Editor de vídeo</a>
+      <a class="btn sec" href="#/bancos">${ic("imagem")} Bancos de imagens</a>
     </div>
     <div class="card line" style="margin-top:16px"><h3>Ritmo da semana</h3>
       <p class="small">Seg, Ter, Qua, Qui e Sáb: post no feed · Sexta: só stories (bastidor, enquete, caixinha) · Domingo: gravar os vídeos da semana.</p>
@@ -44,7 +45,7 @@ function calendar(el, y, m, hoje, refresh) {
     const d = new Date(start); d.setDate(start.getDate() + i); const k = iso(d); const ps = byDay[k] || [];
     if (i >= 35 && d.getMonth() !== m) break;
     const dow = d.getDay();
-    const lbl = ps.length ? (ps.every(p => p.status === "postado") ? "✓ feito" : FMT[ps[0].f] === "Carrossel" ? "Slides" : FMT[ps[0].f] === "Reels" ? "Reel" : "Post") : dow === 5 ? "stories" : dow === 0 ? "gravar" : "";
+    const lbl = ps.length ? (ps.every(p => p.status === "postado") ? "feito" : FMT[ps[0].f] === "Carrossel" ? "Slides" : FMT[ps[0].f] === "Reels" ? "Reel" : "Post") : dow === 5 ? "stories" : dow === 0 ? "gravar" : "";
     cells += `<button class="c ${d.getMonth() !== m ? "out" : ""} ${k === hoje ? "today" : ""}" data-day="${k}" aria-label="${fmtDL(k)}${ps.length ? ", " + ps.length + " post" : ""}" style="border:0;text-align:left;cursor:pointer;color:inherit">
       <b>${d.getDate()}</b><span class="dots">${ps.map(p => `<i style="--pc:${pil(p.p)[1]};${p.status === "postado" ? "" : "opacity:.55"}"></i>`).join("")}</span><small style="font-size:10.5px;line-height:1.1;overflow:hidden">${lbl}</small></button>`;
   }
@@ -107,8 +108,8 @@ function ideas(el, refresh) {
   const I = St.S.ideias;
   el.innerHTML = `<div class="card line" style="margin-top:12px"><p class="small">Teve uma ideia na rua, na consulta, no banho? Anote aqui antes que ela fuja. Depois transforme em post com um toque.</p>
     <div class="row"><input id="ni" placeholder="Ex.: o que comer na semana da TPM" style="flex:1"><button class="btn sm" id="add">Anotar</button></div></div>
-    <div class="list">${I.map(i => `<div class="it" style="grid-template-columns:1fr auto auto"><span class="t" data-ed="${i.id}" style="cursor:pointer"><b>${esc(i.txt)} ✏️</b><small>${new Date(i.criado).toLocaleDateString("pt-BR")}</small></span>
-      <button class="btn sec sm" data-vira="${i.id}">Virar post</button><button class="btn sec sm" data-del="${i.id}" aria-label="Apagar ideia">✕</button></div>`).join("") || `<p class="muted">Nenhuma ideia anotada ainda.</p>`}</div>`;
+    <div class="list">${I.map(i => `<div class="it" style="grid-template-columns:1fr auto auto"><span class="t" data-ed="${i.id}" style="cursor:pointer"><b>${esc(i.txt)} ${ic("lapis")}</b><small>${new Date(i.criado).toLocaleDateString("pt-BR")}</small></span>
+      <button class="btn sec sm" data-vira="${i.id}">Virar post</button><button class="btn sec sm" data-del="${i.id}" aria-label="Apagar ideia">${ic("fechar")}</button></div>`).join("") || `<p class="muted">Nenhuma ideia anotada ainda.</p>`}</div>`;
   const add = () => { const v = $("#ni", el).value.trim(); if (!v) return; I.unshift({ id: St.uid("i"), txt: v, criado: St.nowISO() }); St.save(); refresh(); };
   $("#add", el).onclick = add; $("#ni", el).onkeydown = e => { if (e.key === "Enter") add(); };
   el.onclick = async e => {

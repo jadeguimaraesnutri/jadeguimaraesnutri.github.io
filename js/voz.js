@@ -3,6 +3,7 @@
 import * as St from "./store.js";
 import { esc, $, sheet, toast } from "./ui.js";
 import * as AI from "./ai.js";
+import { ic } from "./icons.js";
 
 const ROTAS = { inicio: "Início", conteudo: "Conteúdo (calendário de posts)", agenda: "Agenda", pacientes: "Pacientes", financeiro: "Financeiro", ia: "Inteligência Artificial", editor: "Editor de vídeo", bancos: "Bancos de imagens", materiais: "Materiais", carreira: "Plano de carreira", aprender: "Aprender", integracoes: "Integrações", manutencao: "Manutenção e cópia de segurança", ajustes: "Ajustes" };
 let conversa = [];
@@ -47,7 +48,7 @@ function contexto() {
   const cons = S.eventos.filter(e => e.tipo === "consulta" && (e.inicio || "").startsWith(h) && e.status !== "cancelada").length;
   return `Hoje é ${new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}, ${new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}. Próximos posts: ${prox || "nenhum"}. Consultas hoje: ${cons} (sem nomes, por privacidade).`;
 }
-const INSTR = `Você é a assistente de voz do app Jade Nutri, falando com a nutricionista Jade. Responda em português do Brasil, de forma calorosa, curta (no máximo 3 frases, pois será lida em voz alta) e natural, sem listas nem emojis.
+const INSTR = `Você é a assistente de voz do app JG NUTRI, falando com a nutricionista Jade. Responda em português do Brasil, de forma calorosa, curta (no máximo 3 frases, pois será lida em voz alta) e natural, sem listas nem emojis.
 Você ajuda com: ideias de conteúdo, legendas, explicar como usar o app, informações públicas e gerais de nutrição, organização do dia. Não atende pacientes nem faz recomendação individual.
 Telas do app que você pode abrir: ${Object.entries(ROTAS).map(([k, v]) => `${k} (${v})`).join(", ")}.
 Responda SOMENTE em JSON: {"ouvi": "o que a Jade disse, transcrito", "resposta": "sua fala", "abrir": "nome-da-tela ou vazio"}`;
@@ -67,12 +68,12 @@ export function abrir({ saudacao = false } = {}) {
   let rec = null, stream = null, chunks = [], estado = "pronto";
   const bolhas = () => conversa.map(m => `<div class="card ${m.q ? "" : "line"}" style="${m.q ? "margin-left:14%;background:color-mix(in srgb,var(--must) 30%,var(--glass))" : "margin-right:10%"}">${esc(m.t)}</div>`).join("");
   const corpo = () => `<div style="text-align:center;margin-top:10px">
-      <button class="mic ${estado}" id="mic" aria-label="Falar">${estado === "gravando" ? "■" : "🎙"}</button>
+      <button class="mic ${estado}" id="mic" aria-label="Falar">${estado === "gravando" ? ic("parar") : ic("microfone")}</button>
       <p class="muted" id="est">${estado === "gravando" ? "Ouvindo… toque para enviar" : estado === "pensando" ? "Pensando…" : estado === "falando" ? "Falando… (toque no microfone para interromper)" : "Toque no microfone e fale"}</p></div>
     <div id="cv">${bolhas()}</div>
     <div class="row" style="margin-top:8px"><input id="tx" placeholder="Ou escreva aqui" style="flex:1"><button class="btn sm" id="env">Enviar</button></div>
     <label class="ck small"><input type="checkbox" id="mudo" ${St.S.ui.vozMudo ? "checked" : ""}> Responder só por escrito (sem voz)</label>
-    <p class="small muted">🔒 Não fale nomes ou dados de pacientes aqui. A assistente usa o Google Gemini.</p>`;
+    <p class="small muted">${ic("cadeado")} Não fale nomes ou dados de pacientes aqui. A assistente usa o Google Gemini.</p>`;
   const s = sheet({ title: "Assistente", body: corpo(), onClose: () => { try { speechSynthesis.cancel(); } catch (e) {} if (stream) stream.getTracks().forEach(t => t.stop()); },
     onMount: el => {
       const atualizar = () => { s.update(corpo()); const cv = $("#cv", s.el); cv && cv.lastElementChild && cv.lastElementChild.scrollIntoView({ block: "end" }); };
@@ -84,7 +85,7 @@ export function abrir({ saudacao = false } = {}) {
           estado = "falando"; atualizar();
           falar(r.resposta, () => { if (estado === "falando") { estado = "pronto"; atualizar(); } });
           if (r.abrir) setTimeout(() => { location.hash = "#/" + r.abrir; }, 900);
-        } catch (e) { estado = "pronto"; conversa.push({ q: false, t: "⚠️ " + e.message }); atualizar(); }
+        } catch (e) { estado = "pronto"; conversa.push({ q: false, t: "Ops: " + e.message }); atualizar(); }
       };
       $("#mic", el).onclick = async () => {
         if (estado === "falando") { try { speechSynthesis.cancel(); } catch (e) {} estado = "pronto"; atualizar(); return; }
@@ -121,7 +122,7 @@ export function fab() {
   const mostra = St.isOpen() && AI.hasKey() && St.S.ui.modulos.ia !== false;
   if (!mostra) { if (b) b.remove(); return; }
   if (b) return;
-  b = document.createElement("button"); b.id = "fabvoz"; b.className = "fab"; b.setAttribute("aria-label", "Falar com a assistente"); b.textContent = "🎙";
+  b = document.createElement("button"); b.id = "fabvoz"; b.className = "fab"; b.setAttribute("aria-label", "Falar com a assistente"); b.innerHTML = ic("microfone");
   b.onclick = () => abrir(); document.body.appendChild(b);
 }
 
@@ -132,8 +133,11 @@ export function pegarChaveDoLink() {
   try { sessionStorage.setItem("jn-ia", m[1]); } catch (e) {}
   history.replaceState(null, "", location.pathname);
 }
+export function chavePendente() { let k = null; try { k = sessionStorage.getItem("jn-ia"); sessionStorage.removeItem("jn-ia"); } catch (e) {} return k; }
+export function usarChave(S, k) { S.ia.provedor = "gemini"; S.ia.chave = k; S.ia.modelo = ""; S.integ.ia = "ok"; }
+// Na criação do app a chave do link entra direto. Depois disso, nunca troca sozinha (veja app.js).
 export function aplicarChave(S) {
-  let k = null; try { k = sessionStorage.getItem("jn-ia"); sessionStorage.removeItem("jn-ia"); } catch (e) {}
-  if (k && S) { S.ia.provedor = "gemini"; S.ia.chave = k; S.ia.modelo = ""; S.integ.ia = "ok"; return true; }
+  const k = chavePendente();
+  if (k && S) { usarChave(S, k); return true; }
   return false;
 }

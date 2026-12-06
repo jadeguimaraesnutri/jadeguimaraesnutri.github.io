@@ -1,9 +1,12 @@
+import { logo, assinatura, setMarca, marcaAtual } from "./logo.js";
+import { blobGet } from "./db.js";
 // Entrada do app: trava/primeiro acesso, rotas, lembretes.
 import * as St from "./store.js";
 import "./fx.js";
 import * as Voz from "./voz.js";
-import { esc, $, $$, toast, sheet, closeAllSheets, sheetOpen, copy } from "./ui.js";
+import { esc, $, $$, toast, sheet, closeAllSheets, sheetOpen, copy, fecharCamada, ask } from "./ui.js";
 import { hasVault } from "./store.js";
+import { ic } from "./icons.js";
 
 const app = $("#app");
 const ROUTES = {
@@ -26,11 +29,34 @@ const ROUTES = {
 };
 const TAB_OF = { inicio: "inicio", conteudo: "conteudo", editor: "conteudo", bancos: "conteudo", agenda: "agenda", pacientes: "pacientes", paciente: "pacientes", materiais: "pacientes" };
 
+// ---------- marca (logo e assinatura): escolhida em Ajustes → Sua marca ----------
+// Fica também fora do cofre (sem dados sensíveis) para aparecer já na tela de senha.
+let urlImg = "";
+export async function carregarMarca(m) {
+  if (!m) { try { m = JSON.parse(localStorage.getItem("jn-marca") || "null"); } catch (e) { m = null; } }
+  m = m || {};
+  let img = "";
+  if (m.temImg) { try { const b = await blobGet("marca-img"); if (b) { if (urlImg) URL.revokeObjectURL(urlImg); urlImg = img = URL.createObjectURL(b); } } catch (e) {} }
+  setMarca({ estilo: m.estilo || "C", titulo: m.titulo ?? "Jade Guimarães", sub: m.sub ?? "JG NUTRI · Saúde da Mulher", img });
+  try { localStorage.setItem("jn-marca", JSON.stringify({ estilo: m.estilo || "C", titulo: m.titulo ?? "Jade Guimarães", sub: m.sub ?? "JG NUTRI · Saúde da Mulher", temImg: !!m.temImg })); } catch (e) {}
+  await aplicarIcone();
+}
+// ícone da aba e da tela inicial do iPhone (vale ao adicionar o atalho de novo)
+async function aplicarIcone() {
+  const M = marcaAtual(); let href = `icons/marca-${M.estilo}.png`;
+  if (M.img) try {
+    const im = new Image(); im.src = M.img; await im.decode();
+    const c = document.createElement("canvas"); c.width = c.height = 180; const x = c.getContext("2d");
+    const s = Math.min(im.naturalWidth, im.naturalHeight); x.drawImage(im, (im.naturalWidth - s) / 2, (im.naturalHeight - s) / 2, s, s, 0, 0, 180, 180);
+    href = c.toDataURL("image/png");
+  } catch (e) {}
+  for (const rel of ["apple-touch-icon", "icon"]) { const l = document.querySelector(`link[rel="${rel}"]`); if (l) { l.href = href; l.removeAttribute("type"); } }
+}
 export function applyUI() {
   const r = document.documentElement;
   if (!St.S) return;
   r.style.setProperty("--fs", (St.S.ui.tamanho || 17) + "px");
-  r.style.setProperty("--accent", St.S.ui.cor || "#e3a92b");
+  r.style.setProperty("--accent", St.S.ui.cor || "#c9ad95");
   if (St.S.ui.tema && St.S.ui.tema !== "auto") r.dataset.theme = St.S.ui.tema; else delete r.dataset.theme;
 }
 
@@ -62,25 +88,25 @@ window.addEventListener("hashchange", route);
 function keypad({ title, sub, onDone, extra = "" }) {
   let v = "";
   app.innerHTML = `<div class="wrap" style="text-align:center;padding-top:max(40px,env(safe-area-inset-top))">
-    <div class="mono" style="margin:0 auto">JG</div><h1 style="margin-top:14px">${esc(title)}</h1><p class="muted">${esc(sub)}</p>
+    <div style="display:grid;place-items:center">${logo(64)}</div><h1 style="margin-top:14px">${esc(title)}</h1><p class="muted">${esc(sub)}</p>
     <div class="pin" id="pd">${"<i></i>".repeat(6)}</div>
-    <div class="keys" id="kp">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" data-k="${n}">${n}</button>`).join("")}<button type="button" data-k="del" aria-label="Apagar">⌫</button><button type="button" data-k="0">0</button><span></span></div>
+    <div class="keys" id="kp">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" data-k="${n}">${n}</button>`).join("")}<button type="button" data-k="del" aria-label="Apagar">${ic("apagar_tecla")}</button><button type="button" data-k="0">0</button><span></span></div>
     <div style="margin-top:22px">${extra}</div></div>`;
   const dots = () => $$("#pd i").forEach((i, n) => i.classList.toggle("f", n < v.length));
   $("#kp").addEventListener("click", async e => {
     const b = e.target.closest("[data-k]"); if (!b) return;
     if (b.dataset.k === "del") v = v.slice(0, -1); else if (v.length < 6) v += b.dataset.k;
     dots();
-    if (v.length === 6) { const val = v; v = ""; const ok = await onDone(val); if (ok === false) { dots(); toast("Senha incorreta"); } }
+    if (v.length === 6) { const val = v; v = ""; const ok = await onDone(val); if (ok === false) { dots(); toast("Senha incorreta"); } else if (ok === "espera") dots(); }
   });
 }
 
 // ---------- primeiro acesso ----------
 async function onboarding() {
   $("#tabs").hidden = true;
-  app.innerHTML = `<div class="top"><div class="wrap"><div class="row"><div class="mono">JG</div><b>Jade Nutri</b></div><h1 style="margin-top:16px">Oi, Jade! 🤎</h1><p>Seu conteúdo, suas consultas e seu dinheiro, tudo num lugar só.</p></div></div>
+  app.innerHTML = `<div class="top"><div class="wrap"><div class="brand">${logo(54)}${assinatura()}</div><h1 style="margin-top:16px">Oi, Jade!</h1><p>Seu conteúdo, suas consultas e seu dinheiro, tudo num lugar só.</p></div></div>
   <div class="wrap">
-    <div class="card"><h3>O que tem aqui</h3><p>📅 3 meses de posts prontos, com roteiro, legenda e horário</p><p>🎥 Câmera com teleprompter e editor de vídeo</p><p>🩺 Agenda, pacientes, plano alimentar com a Tabela TACO</p><p>💰 Cobrança por Pix e controle financeiro</p><p>✨ IA para criar conteúdo com você</p></div>
+    <div class="card"><h3>O que tem aqui</h3><p>${ic("agenda")} 3 meses de posts prontos, com roteiro, legenda e horário</p><p>${ic("camera")} Câmera com teleprompter e editor de vídeo</p><p>${ic("ficha")} Agenda, pacientes, plano alimentar com a Tabela TACO</p><p>${ic("dinheiro")} Cobrança por Pix e controle financeiro</p><p>${ic("brilho")} IA para criar conteúdo com você</p></div>
     <div class="hint"><b>Seus dados ficam só no seu celular, protegidos por senha.</b> Ninguém mais tem acesso, nem quem fez o app.</div>
     <button class="btn block" id="go">Começar</button>
     <p class="small muted" style="margin-top:14px;text-align:center">Trocou de celular? <button class="btn sec sm" id="rest">Restaurar uma cópia</button></p>
@@ -92,7 +118,7 @@ function createPin() {
   keypad({ title: "Crie sua senha", sub: "6 números. Você vai usar para abrir o app.", onDone: first => {
     keypad({ title: "Repita a senha", sub: "Só para confirmar.", onDone: async second => {
       if (first !== second) { toast("As senhas não são iguais. Vamos de novo."); createPin(); return; }
-      app.innerHTML = `<div class="boot"><div class="mono">JG</div><p>Preparando tudo para você…</p></div>`;
+      app.innerHTML = `<div class="boot">${logo(72)}<p>Preparando tudo para você…</p></div>`;
       const seed = St.defaults();
       Voz.aplicarChave(seed);
       try { const r = await fetch("data/posts.json"); if (r.ok) { const posts = await r.json(); seed.posts = posts.map(p => ({ ...p, id: St.uid("p"), status: "planejado" })); } } catch (e) {}
@@ -120,7 +146,7 @@ function lockScreen() {
   keypad({ title: "Bem-vinda de volta", sub: "Digite sua senha", onDone: async pin => {
     // freio contra tentativas: depois de 5 erros, espera cada vez maior (até 15 min)
     const falhas = Number(lsGet("jn-fail") || 0), ate = Number(lsGet("jn-fail-t") || 0);
-    if (Date.now() < ate) { toast(`Muitas tentativas. Espere ${Math.ceil((ate - Date.now()) / 1000)} segundos.`, 3500); return; }
+    if (Date.now() < ate) { toast(`Muitas tentativas. Espere ${Math.ceil((ate - Date.now()) / 1000)} segundos.`, 3500); return "espera"; }
     app.innerHTML = `<div class="boot"><p>Abrindo…</p></div>`;
     const ok = await St.unlock(pin);
     if (!ok) {
@@ -142,13 +168,30 @@ function forgot() {
 }
 function enter(first) {
   applyUI();
+  // a marca guardada no cofre manda (ex.: depois de restaurar uma cópia em outro celular)
+  try { const m = St.S.ui.marca, ls = JSON.parse(localStorage.getItem("jn-marca") || "{}"); if (m && (m.estilo !== ls.estilo || m.titulo !== ls.titulo || m.sub !== ls.sub || !!m.temImg !== !!ls.temImg)) carregarMarca(m).then(() => route()); } catch (e) {}
   $("#tabs").hidden = false;
   if (!location.hash || location.hash === "#") location.hash = "#/inicio"; else route();
-  if (!first && Voz.aplicarChave(St.S)) { St.save(); toast("Assistente de IA conectada 🎙", 3500); }
+  if (!first) {
+    // chave nova vinda de um link: entra sozinha só se ainda não houver chave; se já houver, pergunta antes de trocar
+    const k = Voz.chavePendente();
+    if (k && !St.S.ia.chave) { Voz.usarChave(St.S, k); St.save(); toast("Assistente de IA conectada", 3500); }
+    else if (k && k !== St.S.ia.chave) setTimeout(async () => {
+      if (await ask("Trocar a chave da assistente de IA?", { ok: "Trocar", detail: "Esse link trouxe uma chave diferente da que está no app. Só confirme se foi você que pediu essa troca." })) { Voz.usarChave(St.S, k); St.save(); toast("Chave da assistente trocada"); }
+    }, 700);
+  }
   Voz.fab();
   if (first) setTimeout(() => { if (St.S.ia.chave) Voz.abrir({ saudacao: true }); else import("./views/inicio.js").then(m => m.welcomeTour && m.welcomeTour()); }, 500);
   startReminders();
-  if (window.__auth) { const a = window.__auth; window.__auth = null; if (a.ok) { St.S.integ.google = "ok"; St.save(); } setTimeout(() => toast(a.erro ? "Login não concluído: " + a.erro : "Conectada à nuvem como " + a.email, 4000), 600); }
+  if (window.__auth) {
+    const a = window.__auth; window.__auth = null;
+    if (a.ok) import("./cloud.js").then(async c => {
+      let dona = false; try { dona = await c.reivindicar(); } catch (e) { dona = null; }
+      if (dona === false) { await c.logout(); St.S.integ.google = ""; St.save(); return toast("Essa nuvem já pertence a outra conta Google. Login cancelado.", 5000); }
+      St.S.integ.google = "ok"; St.save(); toast("Conectada à nuvem como " + a.email, 4000);
+    });
+    else setTimeout(() => toast("Login não concluído: " + a.erro, 4000), 600);
+  }
 }
 
 // ---------- trava por inatividade ----------
@@ -161,9 +204,9 @@ setInterval(() => { if (St.isOpen() && document.visibilityState === "visible") l
 document.addEventListener("visibilitychange", async () => {
   if (document.visibilityState === "hidden") { if (St.isOpen()) lsSet(LA, String(Date.now())); return; }
   const last = Number(lsGet(LA) || 0);
-  if (St.isOpen() && last && Date.now() - last > limite()) { await St.saveNow(); St.lock(); closeAllSheets(); lockScreen(); }
+  if (St.isOpen() && last && Date.now() - last > limite() && !St.isBusy()) { await St.saveNow(); fecharCamada(); St.lock(); closeAllSheets(true); lockScreen(); }
 });
-export async function lockNow() { await St.saveNow(); St.lock(); closeAllSheets(true); lockScreen(); }
+export async function lockNow() { await St.saveNow(); fecharCamada(); St.lock(); closeAllSheets(true); lockScreen(); }
 export function setLembrar(on) { lsSet(LM, on ? "1" : "0"); return St.remember(on); }
 
 // ---------- lembretes (enquanto o app está aberto) ----------
@@ -175,12 +218,12 @@ function startReminders() {
     const now = Date.now(), ant = (St.S.notif.antes || 30) * 60000;
     const items = [];
     for (const p of St.S.posts) if (p.status !== "postado" && p.d && p.h) items.push({ id: "p" + p.id, t: new Date(p.d + "T" + p.h + ":00").getTime(), msg: `Em ${St.S.notif.antes} min: postar "${p.t}"` });
-    for (const e of St.S.eventos) if (e.inicio) items.push({ id: "e" + e.id, t: new Date(e.inicio).getTime(), msg: `Em ${St.S.notif.antes} min: ${e.titulo}` });
+    for (const e of St.S.eventos) if (e.inicio) items.push({ id: "e" + e.id, t: new Date(e.inicio).getTime(), msg: e.tipo === "consulta" ? `Em ${St.S.notif.antes} min: consulta` : `Em ${St.S.notif.antes} min: ${e.titulo}` });
     for (const it of items) {
       const d = it.t - now;
       if (d > 0 && d <= ant && !avisados.has(it.id)) {
         avisados.add(it.id);
-        try { const reg = await navigator.serviceWorker?.getRegistration(); if (reg) reg.showNotification("Jade Nutri", { body: it.msg, icon: "icons/icon-192.png", tag: it.id }); else new Notification("Jade Nutri", { body: it.msg }); } catch (e) {}
+        try { const reg = await navigator.serviceWorker?.getRegistration(); if (reg) reg.showNotification("JG NUTRI", { body: it.msg, icon: "icons/icon-192.png", tag: it.id }); else new Notification("JG NUTRI", { body: it.msg }); } catch (e) {}
       }
     }
   };
@@ -189,12 +232,23 @@ function startReminders() {
 
 // ---------- início ----------
 async function boot() {
+  await carregarMarca();
+  // não abre dentro de outro site (proteção contra páginas falsas por cima do app)
+  if (window.top !== window.self) { document.body.textContent = ""; return; }
   Voz.pegarChaveDoLink();
   try { const c = await import("./cloud.js"); const r = c.handleAuthRedirect(); if (r) window.__auth = r; } catch (e) {}
   if ("serviceWorker" in navigator) {
     try {
+      const tinhaAntes = !!navigator.serviceWorker.controller;
       const reg = await navigator.serviceWorker.register("sw.js");
-      reg.addEventListener("updatefound", () => { const w = reg.installing; w && w.addEventListener("statechange", () => { if (w.state === "installed" && navigator.serviceWorker.controller) toast("Nova versão do app pronta. Feche e abra de novo para atualizar.", 5000); }); });
+      // Versão nova baixada: troca quando nada importante estiver acontecendo e recarrega a tela (os dados já ficam salvos)
+      const trocar = w => { const tenta = () => { if (St.isBusy() || sheetOpen()) return setTimeout(tenta, 4000); w.postMessage("pular"); }; tenta(); };
+      if (reg.waiting && navigator.serviceWorker.controller) trocar(reg.waiting);
+      reg.addEventListener("updatefound", () => { const w = reg.installing; w && w.addEventListener("statechange", () => { if (w.state === "installed" && navigator.serviceWorker.controller) trocar(w); }); });
+      // só recarrega quando é TROCA de versão (na primeira instalação não há versão antiga e nada precisa recarregar)
+      let recarregou = false, tinha = tinhaAntes;
+      navigator.serviceWorker.addEventListener("controllerchange", async () => { if (!tinha) { tinha = true; return; } if (recarregou) return; recarregou = true; try { await St.saveNow(); } catch (e) {} location.reload(); });
+      setInterval(() => reg.update().catch(() => {}), 60 * 60 * 1000);
     } catch (e) {}
   }
   import("./db.js").then(m => m.persist());

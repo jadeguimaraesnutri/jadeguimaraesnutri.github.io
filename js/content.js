@@ -2,6 +2,7 @@
 import * as St from "./store.js";
 import { esc, nl2br, $, $$, sheet, swapSheet, closeSheet, toast, copy, ask, fmtDL, fmtD, wd, field, select, formData, shareFile, download, waShare, term, pd } from "./ui.js";
 import { blobGet, blobSet } from "./db.js";
+import { ic } from "./icons.js";
 
 export const PIL = { rel: ["Relação com a comida", "#b5651d"], ciclo: ["Ciclo e hormônios", "#c2456b"], nutri: ["Nutrientes", "#3f7a2e"], comida: ["Comida de verdade", "#b8860b"], vida: ["Bastidores e consulta", "#3d6f8c"] };
 export const FMT = { R: "Reels", C: "Carrossel", P: "Post + stories" };
@@ -21,7 +22,7 @@ export const scriptText = p => (p.cenas || []).map(c => c.fala).filter(Boolean).
 
 export function postRow(p) {
   const [pn, pc] = pil(p.p); const [sl, cls] = STATUS[p.status] || STATUS.planejado; const d = pd(p.d);
-  return `<button class="it" data-post="${esc(p.id)}" style="--pc:${pc}"><span class="d"><b>${d.getDate()}</b>${wd(p.d)}</span><span class="t"><b>${esc(p.t)}</b><small>${FMT[p.f] || ""} · ${esc(p.h || "")} · ${esc(pn)}</small></span><span class="st ${cls}" title="${sl}">${cls === "done" ? "✓" : cls ? "•" : ""}</span></button>`;
+  return `<button class="it" data-post="${esc(p.id)}" style="--pc:${pc}"><span class="d"><b>${d.getDate()}</b>${wd(p.d)}</span><span class="t"><b>${esc(p.t)}</b><small>${FMT[p.f] || ""} · ${esc(p.h || "")} · ${esc(pn)}</small></span><span class="st ${cls}" title="${sl}">${cls === "done" ? ic("ok") : cls ? "•" : ""}</span></button>`;
 }
 
 // ---------- pop-up do post ----------
@@ -38,11 +39,11 @@ export function openPost(id, onChange, swap = false) {
     <p style="font-size:18px;border-left:4px solid ${pc};padding-left:12px">“${esc(p.g)}”</p>
     ${p.obj ? `<p class="muted"><b>Objetivo:</b> ${esc(p.obj)}</p>` : ""}
     <div class="grid2" style="margin:12px 0">
-      ${p.f === "R" ? `<button class="btn" data-a="gravar">🎥 Gravar com teleprompter</button><button class="btn sec" data-a="camera">📱 Câmera do celular</button>` : `<button class="btn" data-a="canva">🎨 Montar no Canva</button><button class="btn sec" data-a="bancos">🖼️ Bancos de imagens</button>`}
-      <button class="btn sec" data-a="editar-video">✂️ Editar vídeo</button>
-      <button class="btn sec" data-a="postar">📲 Postar agora</button>
-      <button class="btn sec" data-a="agendar">⏰ Agendar no Instagram</button>
-      <button class="btn sec" data-a="copiar">📋 Copiar legenda</button>
+      ${p.f === "R" ? `<button class="btn" data-a="gravar">${ic("camera")} Gravar com teleprompter</button><button class="btn sec" data-a="camera">${ic("celular")} Câmera do celular</button>` : `<button class="btn" data-a="canva">${ic("paleta")} Montar no Canva</button><button class="btn sec" data-a="bancos">${ic("imagem")} Bancos de imagens</button>`}
+      <button class="btn sec" data-a="editar-video">${ic("editar_video")} Editar vídeo</button>
+      <button class="btn sec" data-a="postar">${ic("enviar")} Postar agora</button>
+      <button class="btn sec" data-a="agendar">${ic("relogio")} Agendar no Instagram</button>
+      <button class="btn sec" data-a="copiar">${ic("copiar")} Copiar legenda</button>
     </div>
     <div class="step"><span>1</span><div><b>Cenário: ${esc(cen[0])}</b><p class="muted">${esc(cen[1])}</p>${p.roupa ? `<p><b>Roupa:</b> ${esc(p.roupa)}</p>` : ""}</div></div>
     <div class="step"><span>2</span><div><b>${p.f === "R" ? "Roteiro do vídeo" : p.f === "C" ? "Slides do carrossel" : "Post e stories"}</b>${scenes}${slides}</div></div>
@@ -51,12 +52,12 @@ export function openPost(id, onChange, swap = false) {
     ${p.ia ? `<div class="hint"><b>Atalho:</b> ${esc(p.ia)}</div>` : ""}
     <div id="pvid"></div>
     <label class="ck" style="margin-top:10px"><input type="checkbox" data-a="feito" ${p.status === "postado" ? "checked" : ""}> Já postei</label>
-    <div class="row wrapr" style="margin-top:10px"><button class="btn sec sm" data-a="edit">✏️ Editar texto</button><button class="btn sec sm" data-a="dup">Duplicar</button><button class="btn sec sm" data-a="mover">Mudar data</button><button class="btn sec sm" data-a="del" style="color:var(--red)">Excluir</button></div>
+    <div class="row wrapr" style="margin-top:10px"><button class="btn sec sm" data-a="edit">${ic("lapis")} Editar texto</button><button class="btn sec sm" data-a="dup">Duplicar</button><button class="btn sec sm" data-a="mover">Mudar data</button><button class="btn sec sm" data-a="del" style="color:var(--red)">Excluir</button></div>
   </div>`;
   const s = (swap ? swapSheet : sheet)({ title: `${fmtD(p.d)} · ${FMT[p.f] || ""}`, body, onMount: el => {
     showVideoOf(p, $("#pvid", el));
     el.addEventListener("click", e => { const a = e.target.closest("[data-a]"); if (!a || a.tagName === "INPUT") return; act(a.dataset.a, p, onChange); });
-    el.addEventListener("change", e => { if (e.target.dataset.a === "feito") { p.status = e.target.checked ? "postado" : "planejado"; if (e.target.checked) p.postadoEm = St.nowISO(); St.save(); onChange && onChange(); toast(e.target.checked ? "Boa! Post marcado 🤎" : "Desmarcado"); } });
+    el.addEventListener("change", e => { if (e.target.dataset.a === "feito") { p.status = e.target.checked ? "postado" : "planejado"; if (e.target.checked) p.postadoEm = St.nowISO(); St.save(); onChange && onChange(); toast(e.target.checked ? "Boa! Post marcado" : "Desmarcado"); } });
   } });
   return s;
 }
@@ -64,6 +65,9 @@ async function showVideoOf(p, box) {
   if (!box || !p.videoId) return;
   const b = await blobGet(p.videoId); if (!b) return;
   const u = URL.createObjectURL(b);
+  // libera a memória do vídeo quando a janela fechar
+  const solta = new MutationObserver(() => { if (!box.isConnected) { URL.revokeObjectURL(u); solta.disconnect(); } });
+  solta.observe(document.body, { childList: true, subtree: true });
   box.innerHTML = `<div class="card"><b>Vídeo deste post</b><video src="${u}" controls playsinline style="width:100%;max-height:50vh;border-radius:12px;margin-top:8px;background:#000"></video></div>`;
 }
 async function act(a, p, onChange) {
@@ -85,7 +89,8 @@ function nativeCamera(p, onChange) {
   const inp = document.createElement("input"); inp.type = "file"; inp.accept = "video/*"; inp.setAttribute("capture", "user");
   inp.onchange = async () => {
     const f = inp.files[0]; if (!f) return;
-    const id = St.uid("v"); await blobSet(id, f);
+    const id = St.uid("v");
+    try { await blobSet(id, f); } catch (e) { St.avisarErro(e); return; }
     p.videoId = id; if (p.status === "planejado") p.status = "gravado";
     St.S.editor.videos.push({ id, nome: `Gravação · ${p.t}`, criado: St.nowISO(), postId: p.id, tipo: f.type, tam: f.size });
     St.save(); toast("Vídeo guardado no app"); onChange && onChange(); closeSheet(); openPost(p.id, onChange, true);
@@ -101,7 +106,7 @@ async function postNow(p, onChange) {
   const b = p.videoId ? await blobGet(p.videoId) : null;
   sheet({ title: "Postar no Instagram", body: `<div class="step"><span>1</span><div><b>A legenda já foi copiada</b><p>Quando o Instagram abrir, é só segurar no campo da legenda e tocar em <b>Colar</b>.</p></div></div>
     <div class="step"><span>2</span><div><b>${b ? "Toque em \"Enviar vídeo ao Instagram\"" : "Abra o Instagram e escolha o vídeo ou as imagens"}</b><p>${b ? "Vai aparecer a lista de apps do celular. Escolha <b>Instagram</b> → Reels." : "Seu post ainda não tem vídeo salvo no app, então escolha da galeria."}</p></div></div>
-    <div class="step"><span>3</span><div><b>Depois de publicar</b><p>Volte aqui e marque "Já postei". Responda os comentários na primeira hora 💬</p></div></div>`,
+    <div class="step"><span>3</span><div><b>Depois de publicar</b><p>Volte aqui e marque "Já postei". Responda os comentários na primeira hora ${ic("mensagem")}</p></div></div>`,
     foot: `${b ? `<button class="btn" id="sh">Enviar vídeo ao Instagram</button>` : ""}<a class="btn ${b ? "sec" : ""}" href="https://www.instagram.com/" target="_blank" rel="noopener">Abrir Instagram</a>`,
     onMount: el => { const sh = $("#sh", el); if (sh) sh.onclick = async () => { await shareFile(b, `${p.d}-${slug(p.t)}.mp4`, cap); }; } });
 }
@@ -118,7 +123,7 @@ function schedule(p, onChange) {
         p.d = f.dia; p.h = f.hora; p.status = "agendado"; p.agendado = { quando: `${f.dia}T${f.hora}`, modo: nuvem ? "nuvem" : "lembrete" };
         St.save(); onChange && onChange();
         if (!nuvem && "Notification" in window && Notification.permission === "default") { try { if (await Notification.requestPermission() === "granted") { St.S.notif.ativo = true; St.save(); } } catch (e) {} }
-        if (nuvem) { try { const m = await import("./cloud.js"); await m.scheduleInstagram(p); toast("Agendado! O Instagram vai publicar sozinho ✅"); } catch (e) { toast("Não deu para agendar na nuvem: " + e.message, 4000); } }
+        if (nuvem) { try { const m = await import("./cloud.js"); await m.scheduleInstagram(p); toast("Agendado! O Instagram vai publicar sozinho"); } catch (e) { toast("Não deu para agendar na nuvem: " + e.message, 4000); } }
         else toast("Agendado! Com o app aberto eu te aviso. Para garantir, use Agenda → Levar para o Google Agenda.", 5000);
         closeSheet(); openPost(p.id, onChange, true);
       };
@@ -129,10 +134,10 @@ function moveDate(p, onChange) {
   sheet({ title: "Mudar data", body: `${field("dia", "Novo dia", p.d, { type: "date" })}${field("hora", "Horário", p.h || "19:00", { type: "time" })}`,
     foot: `<button class="btn block" id="ok">Salvar</button>`, onMount: el => { $("#ok", el).onclick = () => { const f = formData(el); if (f.dia) p.d = f.dia; if (f.hora) p.h = f.hora; St.save(); onChange && onChange(); closeSheet(); openPost(p.id, onChange, true); toast("Data alterada"); }; } });
 }
-const cenaHTML = (c = {}) => `<div class="card line" data-cena><div class="row"><b class="sp">Cena</b><button type="button" class="btn sec sm" data-rm aria-label="Tirar cena">✕</button></div>
+const cenaHTML = (c = {}) => `<div class="card line" data-cena><div class="row"><b class="sp">Cena</b><button type="button" class="btn sec sm" data-rm aria-label="Tirar cena">${ic("fechar")}</button></div>
   ${field("tempo", "Tempo", c.tempo || "", { ph: "0–3 s" })}${field("fala", "Fala", c.fala || "", { type: "textarea", attrs: 'rows="3"' })}
   ${field("tela", "Texto na tela", c.tela || "")}${field("enq", "Câmera", c.enq || "")}${field("banco", "Banco de imagens", c.banco || "")}</div>`;
-const slideHTML = (s = {}) => `<div class="card line" data-slide><div class="row"><b class="sp">Slide / item</b><button type="button" class="btn sec sm" data-rm aria-label="Tirar slide">✕</button></div>
+const slideHTML = (s = {}) => `<div class="card line" data-slide><div class="row"><b class="sp">Slide / item</b><button type="button" class="btn sec sm" data-rm aria-label="Tirar slide">${ic("fechar")}</button></div>
   ${field("txt", "Texto", s.txt || "", { type: "textarea", attrs: 'rows="3"' })}${field("visual", "Visual", s.visual || "")}</div>`;
 const val = (box, n) => (box.querySelector(`[name="${n}"]`)?.value || "").trim();
 export function editPost(p, onChange, isNew = false, swap = false) {

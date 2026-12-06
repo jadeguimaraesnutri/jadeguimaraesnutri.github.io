@@ -1,4 +1,4 @@
-// Jade Nutri · cria uma cobrança Pix no Mercado Pago (o app chama com o login da Jade).
+// JG NUTRI · cria uma cobrança Pix no Mercado Pago (o app chama com o login da Jade).
 // Segredos: OWNER_ID (ID da conta da Jade) e MP_ACCESS_TOKEN (Mercado Pago → Suas integrações → Credenciais de produção → Access Token).
 import { createClient } from "npm:@supabase/supabase-js@2";
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };

@@ -155,7 +155,9 @@ export async function exportProject(p, { onStep = () => {} } = {}) {
     onStep("Pronto!", 1);
     return new Blob([data.buffer], { type: "video/mp4" });
   } catch (e) {
-    if (/memory|OOM|abort|RuntimeError/i.test(String(e && e.message || e))) { reset(); throw new Error("O celular ficou sem memória para esse vídeo. Tente um vídeo mais curto (até 60 s) ou com menos trechos."); }
+    // qualquer erro: reinicia o editor para não sobrar arquivo pela metade ocupando memória
+    reset();
+    if (/memory|OOM|abort|RuntimeError/i.test(String(e && e.message || e))) { throw new Error("O celular ficou sem memória para esse vídeo. Tente um vídeo mais curto (até 60 s) ou com menos trechos."); }
     throw e;
   }
 }

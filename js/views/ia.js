@@ -2,6 +2,7 @@ import * as St from "../store.js";
 import { esc, nl2br, $, $$, sheet, swapSheet, closeSheet, toast, ask, copy, field, select, formData, fmtD, addDays, pd, iso, term } from "../ui.js";
 import * as AI from "../ai.js";
 import { PIL, postRow, openPost } from "../content.js";
+import { ic } from "../icons.js";
 
 let chat = [];
 export function render(root) {
@@ -11,19 +12,19 @@ export function render(root) {
     ${ok ? `<div class="hint small">Conectada: <b>${esc(AI.PROV[S.ia.provedor]?.nome || S.ia.provedor)}</b>. <button class="btn sec sm" id="cfg">Trocar</button></div>` :
       `<div class="card"><h3>Conectar a IA (grátis)</h3><p>Você precisa de uma ${term("chave de API")} do Google. É grátis e leva 2 minutos.</p><button class="btn block" id="cfg">Conectar agora</button></div>`}
     <div class="grid2">
-      <button class="tile hl" data-a="voz" style="grid-column:1/-1"><span class="ic">🎙</span><b>Falar com a assistente</b><span>Converse por voz: ideias, legendas, dúvidas do app</span></button>
-      <button class="tile" data-a="mes"><span class="ic">📅</span><b>Posts do próximo mês</b><span>Roteiros completos no seu estilo, direto no calendário</span></button>
-      <button class="tile" data-a="analise"><span class="ic">📊</span><b>Analisar o mês</b><span>Mande prints do Instagram e veja o que funcionou</span></button>
-      <button class="tile" data-a="ideia"><span class="ic">💡</span><b>Ideia → post</b><span>Transforma uma ideia num roteiro pronto</span></button>
-      <button class="tile" data-a="material"><span class="ic">📄</span><b>Material educativo</b><span>Guia ou texto para mandar às pacientes</span></button>
-      <button class="tile" data-a="chat"><span class="ic">💬</span><b>Conversar</b><span>Tirar dúvidas, pedir legendas, ideias de stories</span></button>
-      <button class="tile" data-a="hist"><span class="ic">🗂️</span><b>Análises salvas</b><span>${(S.carreira.analises || []).length} análise(s)</span></button>
+      <button class="tile hl" data-a="voz" style="grid-column:1/-1"><span class="ic">${ic("microfone")}</span><b>Falar com a assistente</b><span>Converse por voz: ideias, legendas, dúvidas do app</span></button>
+      <button class="tile" data-a="mes"><span class="ic">${ic("agenda")}</span><b>Posts do próximo mês</b><span>Roteiros completos no seu estilo, direto no calendário</span></button>
+      <button class="tile" data-a="analise"><span class="ic">${ic("grafico")}</span><b>Analisar o mês</b><span>Mande prints do Instagram e veja o que funcionou</span></button>
+      <button class="tile" data-a="ideia"><span class="ic">${ic("ideia")}</span><b>Ideia → post</b><span>Transforma uma ideia num roteiro pronto</span></button>
+      <button class="tile" data-a="material"><span class="ic">${ic("documento")}</span><b>Material educativo</b><span>Guia ou texto para mandar às pacientes</span></button>
+      <button class="tile" data-a="chat"><span class="ic">${ic("mensagem")}</span><b>Conversar</b><span>Tirar dúvidas, pedir legendas, ideias de stories</span></button>
+      <button class="tile" data-a="hist"><span class="ic">${ic("pasta")}</span><b>Análises salvas</b><span>${(S.carreira.analises || []).length} análise(s)</span></button>
     </div>
     <div class="card line" style="margin-top:14px"><h3>Combinados com a IA</h3>
-      <p class="small">✓ Ela cria conteúdo e explica informações públicas e gerais sobre nutrição.</p>
-      <p class="small">✗ Ela não atende paciente e não faz dieta nem recomendação individual: isso é com você.</p>
-      <p class="small">✗ Nunca coloque nome, foto ou dados de pacientes na IA.</p>
-      <p class="small">✓ Revise tudo antes de postar. Posts feitos com apoio de IA ganham uma etiqueta no app, para você saber.</p></div>
+      <p class="small">${ic("ok")} Ela cria conteúdo e explica informações públicas e gerais sobre nutrição.</p>
+      <p class="small">${ic("fechar")} Ela não atende paciente e não faz dieta nem recomendação individual: isso é com você.</p>
+      <p class="small">${ic("fechar")} Nunca coloque nome, foto ou dados de pacientes na IA.</p>
+      <p class="small">${ic("ok")} Revise tudo antes de postar. Posts feitos com apoio de IA ganham uma etiqueta no app, para você saber.</p></div>
   </div>`;
   const need = fn => () => AI.hasKey() ? fn() : setup(() => render(root));
   $("#cfg", root).onclick = () => setup(() => render(root));
@@ -40,7 +41,7 @@ export function setup(after) {
     <div id="passos"></div>
     ${field("chave", "Cole sua chave aqui", I.chave, { type: "password", attrs: 'autocomplete="off"' })}
     <details><summary class="small">Avançado: modelo</summary>${field("modelo", "Nome do modelo (deixe vazio para o padrão)", I.modelo)}</details>
-    <div class="hint small">🔒 A chave fica guardada criptografada só no seu celular. O app conversa direto com o Google, sem passar por ninguém.</div>`,
+    <div class="hint small">${ic("cadeado")} A chave fica guardada criptografada só no seu celular. O app conversa direto com o Google, sem passar por ninguém.</div>`,
     foot: `<button class="btn sec" id="ts">Testar</button><button class="btn" id="ok">Salvar</button>`,
     onMount: el => {
       const passos = () => { const p = $("[name=prov]", el).value; $("#passos", el).innerHTML = p === "gemini" ? `
@@ -51,7 +52,7 @@ export function setup(after) {
         `<div class="step"><span>1</span><div><b>Crie a chave</b><p><a href="${AI.PROV[p].link}" target="_blank" rel="noopener">${AI.PROV[p].link.replace("https://", "")}</a></p></div></div><div class="step"><span>2</span><div><b>Atenção: é pago por uso</b><p>Precisa cadastrar cartão no site. Veja os preços em Mais → Aprender.</p></div></div>`; };
       $("[name=prov]", el).onchange = passos; passos();
       const sv = () => { const f = formData(el); Object.assign(I, { provedor: f.prov, chave: f.chave.trim(), modelo: f.modelo.trim() }); St.save(); };
-      $("#ts", el).onclick = async () => { sv(); const b = $("#ts", el); b.disabled = true; b.textContent = "Testando…"; try { await AI.test(); St.S.integ.ia = "ok"; St.save(); toast("Funcionou! ✅"); } catch (e) { St.S.integ.ia = "erro"; toast(e.message, 5000); } b.disabled = false; b.textContent = "Testar"; };
+      $("#ts", el).onclick = async () => { sv(); const b = $("#ts", el); b.disabled = true; b.textContent = "Testando…"; try { await AI.test(); St.S.integ.ia = "ok"; St.save(); toast("Funcionou!"); } catch (e) { St.S.integ.ia = "erro"; toast(e.message, 5000); } b.disabled = false; b.textContent = "Testar"; };
       $("#ok", el).onclick = () => { sv(); closeSheet(); after && after(); };
     } });
 }
@@ -106,7 +107,7 @@ function revisar(novos, swap) {
   (swap ? swapSheet : sheet)({ title: `${novos.length} posts criados`, body: `<p class="small muted" style="margin-top:8px">Desmarque o que não gostou. Os marcados entram no calendário (e você pode editar tudo depois).</p>
     ${novos.map((p, i) => `<label class="ck" style="align-items:flex-start"><input type="checkbox" data-i="${i}" checked><span><b>${esc(fmtD(p.d))} · ${esc(p.t)}</b>${ocup.has(p.d) ? ` <small style="color:var(--red)">(já tem post neste dia)</small>` : ""}<br><small class="muted">${esc(p.g)}</small></span></label>`).join("")}`,
     foot: `<button class="btn block" id="ok">Pôr no calendário</button>`,
-    onMount: el => { $("#ok", el).onclick = () => { const sel = $$("[data-i]", el).filter(c => c.checked).map(c => novos[c.dataset.i]); St.S.posts.push(...sel); St.save(); toast(`${sel.length} posts no calendário ✨`); location.hash = "#/conteudo"; }; } });
+    onMount: el => { $("#ok", el).onclick = () => { const sel = $$("[data-i]", el).filter(c => c.checked).map(c => novos[c.dataset.i]); St.S.posts.push(...sel); St.save(); toast(`${sel.length} posts no calendário`); location.hash = "#/conteudo"; }; } });
 }
 
 // --------- analisar o mês ---------
@@ -158,7 +159,7 @@ function ideia() {
     onMount: el => { $("#go", el).onclick = async () => {
       const f = formData(el); if (!f.txt) return toast("Escreva a ideia"); const b = $("#go", el); b.disabled = true; $("#st", el).innerHTML = `<div class="hint">Escrevendo…</div>`;
       try { const o = AI.parseJSON(await AI.ask(`Transforme esta ideia da Jade em 1 post completo no formato ${f.f}, para a data ${f.d}.\nIdeia: ${f.txt}\n${AI.POST_SCHEMA}\nResponda SOMENTE com 1 objeto JSON.`, { json: true }));
-        const p = sanitize(Array.isArray(o) ? o[0] : o, f.d); p.d = f.d; St.S.posts.push(p); St.save(); toast("Post criado ✨"); openPost(p.id, null, true);
+        const p = sanitize(Array.isArray(o) ? o[0] : o, f.d); p.d = f.d; St.S.posts.push(p); St.save(); toast("Post criado"); openPost(p.id, null, true);
       } catch (e) { b.disabled = false; $("#st", el).innerHTML = `<div class="warnbox">${esc(e.message)}</div>`; }
     }; } });
 }
@@ -182,7 +183,7 @@ function conversar() {
       $("#go", el).onclick = async () => {
         const m = $("#m", el).value.trim(); if (!m) return; chat.push({ r: "eu", t: m }); s.update(`<div id="cv">${view()}<p class="muted">Pensando…</p></div>`);
         try { const hist = chat.slice(-10).map(x => (x.r === "eu" ? "Jade: " : "Assistente: ") + x.t).join("\n\n"); const t = await AI.ask(hist + "\n\nAssistente:", { maxTokens: 3000 }); chat.push({ r: "ia", t }); }
-        catch (e) { chat.push({ r: "ia", t: "⚠️ " + e.message }); }
+        catch (e) { chat.push({ r: "ia", t: "Ops: " + e.message }); }
         s.update(`<div id="cv">${view()}</div>`);
       };
     } });
