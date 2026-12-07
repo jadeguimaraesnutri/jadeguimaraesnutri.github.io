@@ -43,13 +43,16 @@ export async function ask(prompt, { system = REGRAS, images = [], json = false, 
   if (!hasKey()) throw new Error("Cadastre sua chave de IA em Mais → Inteligência Artificial (é grátis com o Google).");
   const p = St.S.ia.provedor || "gemini", key = St.S.ia.chave.trim();
   // tenta primeiro o modelo que já funcionou; se um modelo não existir mais ou não estiver liberado para a chave, passa para o próximo
-  const lista = St.S.ia.modelo ? [St.S.ia.modelo] : [...new Set([St.S.ia.modeloOk, ...PROV[p].modelos].filter(Boolean))];
+  // nome de modelo escrito à mão que não existe (ex.: o nome da chave) é ignorado e apagado
+  if (p === "gemini" && St.S.ia.modelo && !/^gemini-/i.test(St.S.ia.modelo.trim())) { St.S.ia.modelo = ""; St.save(); }
+  const lista = [...new Set([St.S.ia.modelo, St.S.ia.modeloOk, ...PROV[p].modelos].map(x => (x || "").trim()).filter(Boolean))];
   let last;
   for (const model of lista) {
     try { progresso && progresso(model); const t = await call(p, key, model, prompt, system, images, json, Math.max(maxTokens, 4096), limite, rapido); if (St.S.ia.modeloOk !== model) { St.S.ia.modeloOk = model; St.save(); } return t; }
     catch (e) {
       last = e; if (e.chave || !e.status) throw e;
       if (St.S.ia.modeloOk === model) St.S.ia.modeloOk = "";
+      if (St.S.ia.modelo === model && e.status === 404) { St.S.ia.modelo = ""; St.save(); }
       // modelo ocupado (503) ou instável: espera um instante e tenta o próximo
       if (e.status >= 500) await new Promise(r => setTimeout(r, 700));
     }
