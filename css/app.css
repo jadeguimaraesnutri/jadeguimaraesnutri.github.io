@@ -320,3 +320,13 @@ h1{letter-spacing:.005em}
 .mc.on{border-color:var(--cocoa);box-shadow:0 0 0 2px var(--cocoa) inset}
 .mplus{width:64px;height:64px;border-radius:9px;display:grid;place-items:center;font:300 34px/1 system-ui;border:1.5px dashed var(--soft);color:var(--soft)}
 .prevmarca{display:flex;align-items:center;gap:12px;padding:12px;border-radius:14px;background:color-mix(in srgb,var(--must) 30%,var(--bg));margin:10px 0}
+
+/* Bella, a secretária virtual */
+.fab{padding:0;overflow:visible}.fab .bella{border-radius:50%;display:block;width:100%;height:100%}
+.fab-mic{position:absolute;right:-4px;bottom:-4px;width:26px;height:26px;border-radius:50%;background:var(--cocoa);display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.fab-mic .i{width:15px!important;height:15px!important;color:#f6f1e9!important}
+.bella-topo{display:inline-grid;place-items:center;border-radius:50%;margin-bottom:6px;position:relative}
+.bella-topo .bella{border-radius:50%;box-shadow:0 10px 26px rgba(42,31,25,.22)}
+.bella-topo.falando::after{content:"";position:absolute;inset:-7px;border-radius:50%;border:3px solid var(--must);animation:halo 1.2s ease-out infinite}
+.bella-topo.pensando .bella{animation:pensa 1.4s ease-in-out infinite}
+@keyframes pensa{50%{transform:scale(.95)}}

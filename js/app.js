@@ -175,7 +175,7 @@ function enter(first) {
   if (!first) {
     // chave nova vinda de um link: entra sozinha só se ainda não houver chave; se já houver, pergunta antes de trocar
     const k = Voz.chavePendente();
-    if (k && !St.S.ia.chave) { Voz.usarChave(St.S, k); St.save(); toast("Assistente de IA conectada", 3500); setTimeout(() => Voz.abrir(), 900); }
+    if (k && !St.S.ia.chave) { Voz.usarChave(St.S, k); St.save(); toast("A Bella, sua secretária, está pronta", 3500); setTimeout(() => Voz.abrir(), 900); }
     else if (k && k !== St.S.ia.chave) setTimeout(async () => {
       if (await ask("Trocar a chave da assistente de IA?", { ok: "Trocar", detail: "Esse link trouxe uma chave diferente da que está no app. Só confirme se foi você que pediu essa troca." })) { Voz.usarChave(St.S, k); St.save(); toast("Chave da assistente trocada"); }
     }, 700);

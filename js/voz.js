@@ -4,6 +4,7 @@ import * as St from "./store.js";
 import { esc, $, sheet, toast } from "./ui.js";
 import * as AI from "./ai.js";
 import { ic } from "./icons.js";
+import { bella } from "./bella.js";
 
 const ROTAS = { inicio: "Início", conteudo: "Conteúdo (calendário de posts)", agenda: "Agenda", pacientes: "Pacientes", financeiro: "Financeiro", ia: "Inteligência Artificial", editor: "Editor de vídeo", bancos: "Bancos de imagens", materiais: "Materiais", carreira: "Plano de carreira", aprender: "Aprender", integracoes: "Integrações", manutencao: "Manutenção e cópia de segurança", ajustes: "Ajustes" };
 let conversa = [];
@@ -18,15 +19,61 @@ let acordada = false;
 export function acordarVoz() { if (acordada || !("speechSynthesis" in window)) return; try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); acordada = true; } catch (e) {} }
 document.addEventListener("pointerdown", () => acordarVoz(), { capture: true, once: true });
 document.addEventListener("touchend", () => acordarVoz(), { capture: true, once: true });
-export function falar(texto, fim) {
-  if (!("speechSynthesis" in window) || St.S.ui.vozMudo) { fim && fim(); return; }
+// Voz da Bella: voz natural do Google (Gemini) tocada num player liberado pelo toque; se não der, usa a voz do celular
+const player = new Audio(); player.preload = "auto";
+let playerLiberado = false;
+function liberarPlayer() { if (playerLiberado) return; try { player.src = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA="; const p = player.play(); if (p && p.catch) p.catch(() => {}); playerLiberado = true; } catch (e) {} }
+document.addEventListener("pointerdown", liberarPlayer, { capture: true, once: true });
+const TTS = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts", "gemini-2.5-flash-preview-tts"];
+async function vozGoogle(texto) {
+  const key = (St.S.ia.chave || "").trim(); if (!key || (St.S.ia.provedor || "gemini") !== "gemini") throw new Error("sem chave");
+  const lista = [...new Set([St.S.ia.ttsOk, ...TTS].filter(Boolean))];
+  for (const m of lista) {
+    const ac = new AbortController(); const tm = setTimeout(() => ac.abort(), 15000);
+    try {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: "POST", signal: ac.signal, headers: { "content-type": "application/json", "x-goog-api-key": key },
+        body: JSON.stringify({ contents: [{ parts: [{ text: "Fale em português do Brasil, com voz calorosa, simpática e profissional de secretária: " + texto }] }], generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Despina" } } } } }) });
+      clearTimeout(tm);
+      if (!r.ok) continue;
+      const j = await r.json(); const part = (j.candidates?.[0]?.content?.parts || []).find(x => x.inlineData || x.inline_data);
+      const d = part && (part.inlineData || part.inline_data); if (!d) continue;
+      if (St.S.ia.ttsOk !== m) { St.S.ia.ttsOk = m; St.save(); }
+      const pcm = Uint8Array.from(atob(d.data), c => c.charCodeAt(0)); const rate = Number((d.mimeType || d.mime_type || "").match(/rate=(\d+)/)?.[1]) || 24000;
+      if (/wav|mpeg|mp3/i.test(d.mimeType || d.mime_type || "")) return new Blob([pcm], { type: d.mimeType || d.mime_type });
+      const h = new DataView(new ArrayBuffer(44)); const w = (o, s) => [...s].forEach((c, i) => h.setUint8(o + i, c.charCodeAt(0)));
+      w(0, "RIFF"); h.setUint32(4, 36 + pcm.length, true); w(8, "WAVE"); w(12, "fmt "); h.setUint32(16, 16, true); h.setUint16(20, 1, true); h.setUint16(22, 1, true);
+      h.setUint32(24, rate, true); h.setUint32(28, rate * 2, true); h.setUint16(32, 2, true); h.setUint16(34, 16, true); w(36, "data"); h.setUint32(40, pcm.length, true);
+      return new Blob([h.buffer, pcm], { type: "audio/wav" });
+    } catch (e) { clearTimeout(tm); }
+  }
+  throw new Error("voz do Google indisponível");
+}
+function vozCelular(texto, fim) {
+  if (!("speechSynthesis" in window)) { fim && fim(); return; }
   try {
     speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(String(texto).replace(/[*_#>`]/g, "").replace(/\p{Extended_Pictographic}/gu, ""));
+    const u = new SpeechSynthesisUtterance(texto);
     u.lang = "pt-BR"; u.rate = St.S.ui.vozVel || 1.05; u.pitch = 1.05; const v = vozBR(); if (v) u.voice = v;
-    u.onend = () => fim && fim(); u.onerror = () => fim && fim();
-    speechSynthesis.speak(u);
+    let acabou = false; const ok = () => { if (!acabou) { acabou = true; fim && fim(); } };
+    u.onend = ok; u.onerror = ok; speechSynthesis.speak(u);
+    // segurança: se o celular não falar, não fica preso em "Falando"
+    setTimeout(() => { if (!speechSynthesis.speaking) ok(); }, 2500);
+    setTimeout(ok, Math.min(60000, 4000 + texto.length * 90));
   } catch (e) { fim && fim(); }
+}
+let urlFala = "";
+export function pararFala() { try { player.pause(); } catch (e) {} try { speechSynthesis.cancel(); } catch (e) {} }
+export async function falar(texto, fim) {
+  texto = String(texto).replace(/[*_#>`]/g, "").replace(/\p{Extended_Pictographic}/gu, "");
+  if (St.S.ui.vozMudo) { fim && fim(); return; }
+  let acabou = false; const ok = () => { if (!acabou) { acabou = true; fim && fim(); } };
+  try {
+    const blob = await vozGoogle(texto);
+    if (urlFala) URL.revokeObjectURL(urlFala); urlFala = URL.createObjectURL(blob);
+    player.onended = ok; player.onerror = () => { if (!acabou) vozCelular(texto, ok); };
+    player.src = urlFala; await player.play();
+    setTimeout(ok, 90000);
+  } catch (e) { vozCelular(texto, ok); }
 }
 if ("speechSynthesis" in window) { try { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => {}; } catch (e) {} }
 
@@ -53,8 +100,8 @@ function contexto() {
   const cons = S.eventos.filter(e => e.tipo === "consulta" && (e.inicio || "").startsWith(h) && e.status !== "cancelada").length;
   return `Hoje é ${new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}, ${new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}. Próximos posts: ${prox || "nenhum"}. Consultas hoje: ${cons} (sem nomes, por privacidade).`;
 }
-const INSTR = `Você é a assistente de voz do app JG NUTRI, falando com a nutricionista Jade. Responda em português do Brasil, de forma calorosa, curta (no máximo 3 frases, pois será lida em voz alta) e natural, sem listas nem emojis.
-Você ajuda com: ideias de conteúdo, legendas, explicar como usar o app, informações públicas e gerais de nutrição, organização do dia. Não atende pacientes nem faz recomendação individual.
+const INSTR = `Você é a Bella, secretária virtual da nutricionista Jade, dentro do app JG NUTRI. Fale como uma secretária atenciosa, elegante e prática. Responda em português do Brasil, de forma calorosa, curta (no máximo 3 frases, pois será lida em voz alta) e natural, sem listas nem emojis.
+Você ajuda com: organizar o dia e a agenda, lembrar compromissos, ideias de conteúdo, legendas, explicar como usar o app, informações públicas e gerais de nutrição, organização do dia. Não atende pacientes nem faz recomendação individual.
 Telas do app que você pode abrir: ${Object.entries(ROTAS).map(([k, v]) => `${k} (${v})`).join(", ")}.
 Responda SOMENTE em JSON: {"ouvi": "o que a Jade disse, transcrito", "resposta": "sua fala", "abrir": "nome-da-tela ou vazio"}`;
 
@@ -77,13 +124,14 @@ export function abrir({ saudacao = false } = {}) {
   const SR = window.__semSR ? null : (window.SpeechRecognition || window.webkitSpeechRecognition);
   const bolhas = () => conversa.map(m => `<div class="card ${m.q ? "" : "line"}" style="${m.q ? "margin-left:14%;background:color-mix(in srgb,var(--must) 30%,var(--glass))" : "margin-right:10%"}">${esc(m.t)}</div>`).join("");
   const corpo = () => `<div style="text-align:center;margin-top:10px">
+      <div class="bella-topo ${estado}">${bella(92)}</div>
       <button class="mic ${estado}" id="mic" aria-label="Falar">${estado === "gravando" ? ic("parar") : ic("microfone")}</button>
       <p class="muted" id="est">${estado === "gravando" ? (parcial ? "“" + esc(parcial) + "” · toque para enviar" : "Ouvindo… toque para enviar") : estado === "pensando" ? "Pensando…" + (detalhe ? " " + esc(detalhe) : "") : estado === "falando" ? "Falando… (toque no microfone para interromper)" : "Toque no microfone e fale"}</p></div>
     <div id="cv">${bolhas()}</div>
     <div class="row" style="margin-top:8px"><input id="tx" placeholder="Ou escreva aqui" style="flex:1"><button class="btn sm" id="env">Enviar</button></div>
     <label class="ck small"><input type="checkbox" id="mudo" ${St.S.ui.vozMudo ? "checked" : ""}> Responder só por escrito (sem voz)</label>
     <p class="small muted">${ic("cadeado")} Não fale nomes ou dados de pacientes aqui. A assistente usa o Google Gemini.</p>`;
-  const s = sheet({ title: "Assistente", body: corpo(), onClose: () => { try { speechSynthesis.cancel(); } catch (e) {} if (sr) try { sr.onend = null; sr.abort(); } catch (e) {} if (stream) stream.getTracks().forEach(t => t.stop()); },
+  const s = sheet({ title: "Bella · sua secretária", body: corpo(), onClose: () => { pararFala(); if (sr) try { sr.onend = null; sr.abort(); } catch (e) {} if (stream) stream.getTracks().forEach(t => t.stop()); },
     onMount: el => {
       const atualizar = () => { s.update(corpo()); const cv = $("#cv", s.el); cv && cv.lastElementChild && cv.lastElementChild.scrollIntoView({ block: "end" }); };
       const responder = async entrada => {
@@ -97,10 +145,13 @@ export function abrir({ saudacao = false } = {}) {
         } catch (e) { estado = "pronto"; conversa.push({ q: false, t: "Ops: " + e.message }); atualizar(); }
       };
       $("#mic", el).onclick = async () => {
-        acordarVoz();
-        if (estado === "falando") { try { speechSynthesis.cancel(); } catch (e) {} estado = "pronto"; atualizar(); return; }
+        acordarVoz(); liberarPlayer();
+        if (estado === "falando") { pararFala(); estado = "pronto"; atualizar(); return; }
         if (estado === "pensando") return;
-        if (estado === "gravando") { if (sr) sr.stop(); else rec.stop(); return; }
+        if (estado === "gravando") {
+          if (sr) { const este = sr; try { este.stop(); } catch (e) {} setTimeout(() => { if (sr === este && este.onend) este.onend(); }, 2500); } else rec.stop();
+          return;
+        }
         if (SR) {
           parcial = ""; let final = "";
           try { sr = new SR(); } catch (e) { sr = null; }
@@ -108,7 +159,7 @@ export function abrir({ saudacao = false } = {}) {
             sr.lang = "pt-BR"; sr.interimResults = true; sr.continuous = false; sr.maxAlternatives = 1;
             sr.onresult = ev => { let t = ""; for (const r of ev.results) t += r[0].transcript; parcial = t; if (ev.results[ev.results.length - 1].isFinal) final = t; const e = $("#est", s.el); if (e) e.textContent = "“" + t + "” · toque para enviar"; };
             sr.onerror = ev => { if (ev.error === "not-allowed" || ev.error === "service-not-allowed") toast("Permita o microfone e o reconhecimento de fala para este site (Ajustes do iPhone → Safari).", 5000); };
-            sr.onend = () => { const t = (final || parcial).trim(); sr = null; if (!t) { estado = "pronto"; atualizar(); return toast("Não ouvi nada. Toque e fale de novo."); } conversa.push({ q: true, t }); responder({ texto: t }); };
+            sr.onend = () => { if (!sr) return; const t = (final || parcial).trim(); sr = null; if (!t) { estado = "pronto"; atualizar(); return toast("Não ouvi nada. Toque e fale de novo."); } conversa.push({ q: true, t }); responder({ texto: t }); };
             try { sr.start(); estado = "gravando"; atualizar(); return; } catch (e) { sr = null; }
           }
         }
@@ -128,11 +179,11 @@ export function abrir({ saudacao = false } = {}) {
       // a resposta escrita da pessoa já aparece antes de mandar
       $("#env", el).onclick = () => { const t = $("#tx", el).value.trim(); if (!t) return; conversa.push({ q: true, t }); responder({ texto: t }); };
       $("#tx", el).onkeydown = e => { if (e.key === "Enter") $("#env", el).click(); };
-      $("#mudo", el).onchange = e => { St.S.ui.vozMudo = e.target.checked; St.save(); if (e.target.checked) try { speechSynthesis.cancel(); } catch (er) {} };
+      $("#mudo", el).onchange = e => { St.S.ui.vozMudo = e.target.checked; St.save(); if (e.target.checked) pararFala(); };
     } });
   if (saudacao) {
     const nome = (St.S.perfil.nome || "Jade").split(" ")[0];
-    const t = `Oi, ${nome}! Que alegria te ver por aqui. Eu sou a sua assistente: posso te dar ideias de posts, escrever legendas, explicar o app e abrir qualquer tela pra você. É só tocar no microfone e falar comigo.`;
+    const t = `Oi, ${nome}! Que alegria te ver por aqui. Eu sou a Bella, a sua secretária. Posso organizar o seu dia, te dar ideias de posts, escrever legendas, explicar o app e abrir qualquer tela pra você. É só tocar no microfone e falar comigo.`;
     conversa.push({ q: false, t }); s.update(corpo()); estado = "falando"; s.update(corpo());
     falar(t, () => { estado = "pronto"; s.update(corpo()); });
   }
@@ -144,8 +195,8 @@ export function fab() {
   const mostra = St.isOpen() && AI.hasKey() && St.S.ui.modulos.ia !== false;
   if (!mostra) { if (b) b.remove(); return; }
   if (b) return;
-  b = document.createElement("button"); b.id = "fabvoz"; b.className = "fab"; b.setAttribute("aria-label", "Falar com a assistente"); b.innerHTML = ic("microfone");
-  b.onclick = () => { acordarVoz(); abrir(); }; document.body.appendChild(b);
+  b = document.createElement("button"); b.id = "fabvoz"; b.className = "fab"; b.setAttribute("aria-label", "Falar com a Bella"); b.innerHTML = bella(56) + `<span class="fab-mic">${ic("microfone")}</span>`;
+  b.onclick = () => { acordarVoz(); liberarPlayer(); abrir(); }; document.body.appendChild(b);
 }
 
 // chave vinda do link pessoal (#ia=...): guardada só até o cofre ser aberto/criado
