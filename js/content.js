@@ -21,7 +21,7 @@ export const sorted = () => [...St.S.posts].sort((a, b) => (a.d + (a.h || "")).l
 // ---------- carrossel: o que fazer e onde buscar cada coisa ----------
 function guiaCarrossel() {
   return `<div class="hint small guia" style="margin:8px 0"><b>Como montar em 10 minutos</b><br>
-    1. Toque em <b>Montar no Canva</b>: os textos dos slides já vão copiados e o Canva abre.<br>
+    <b>Jeito mais rápido:</b> toque em <b>Montar carrossel no app</b>. São 5 opções prontas no estilo da sua marca, para inspirar: escolha uma, ajuste com as suas palavras, ponha suas fotos e salve.<br><br><b>Ou no Canva:</b><br>1. Toque em <b>Montar no Canva</b>: os textos dos slides já vão copiados e o Canva abre.<br>
     2. No Canva, escolha um modelo de <b>carrossel do Instagram (4:5)</b>. Use sempre o mesmo modelo: vira a sua identidade.<br>
     3. Em cada slide, toque em <b>Copiar texto</b> aqui e cole lá.<br>
     4. Para as imagens, use os botões de cada slide: <b>foto sua</b> ou <b>buscar foto grátis</b> já com a busca pronta.<br>
@@ -58,7 +58,7 @@ export function openPost(id, onChange, swap = false) {
     <p style="font-size:18px;border-left:4px solid ${pc};padding-left:12px">“${esc(p.g)}”</p>
     ${p.obj ? `<p class="muted"><b>Objetivo:</b> ${esc(p.obj)}</p>` : ""}
     <div class="grid2" style="margin:12px 0">
-      ${p.f === "R" ? `<button class="btn" data-a="gravar">${ic("camera")} Gravar com teleprompter</button><button class="btn sec" data-a="camera">${ic("celular")} Câmera do celular</button>` : `<button class="btn" data-a="canva">${ic("paleta")} Montar no Canva</button><button class="btn sec" data-a="bancos">${ic("imagem")} Bancos de imagens</button>`}
+      ${p.f === "R" ? `<button class="btn" data-a="gravar">${ic("camera")} Gravar com teleprompter</button><button class="btn sec" data-a="camera">${ic("celular")} Câmera do celular</button>` : `${p.f === "C" && (p.slides || []).length ? `<button class="btn" data-a="montar" style="grid-column:1/-1">${ic("grade")} Montar carrossel no app (5 opções prontas)</button>` : ""}<button class="btn${p.f === "C" ? " sec" : ""}" data-a="canva">${ic("paleta")} Montar no Canva</button><button class="btn sec" data-a="bancos">${ic("imagem")} Bancos de imagens</button>`}
       <button class="btn sec" data-a="editar-video">${ic("editar_video")} Editar vídeo</button>
       <button class="btn sec" data-a="postar">${ic("enviar")} Postar agora</button>
       <button class="btn sec" data-a="agendar">${ic("relogio")} Agendar no Instagram</button>
@@ -98,6 +98,7 @@ async function act(a, p, onChange) {
   if (a === "gravar") return import("./recorder.js").then(m => m.record(p, () => { onChange && onChange(); openPost(p.id, onChange, true); }));
   if (a === "camera") return nativeCamera(p, onChange);
   if (a === "editar-video") { location.hash = "#/editor/novo/" + encodeURIComponent(p.id); return; }
+  if (a === "montar") { import("./carrossel.js").then(m => m.montar(p)); return; }
   if (a === "canva") { copy((p.slides || []).map((s, i) => `Slide ${i + 1}: ${s.txt}`).join("\n\n"), "Textos dos slides copiados"); window.open("https://www.canva.com/create/instagram-posts/", "_blank", "noopener"); return; }
   if (a === "bancos") { location.hash = "#/bancos"; return; }
   if (a === "postar") return postNow(p, onChange);

@@ -2,7 +2,7 @@
 import { kvGet, kvSet, kvDel, blobDel } from "./db.js";
 import * as C from "./crypto.js";
 
-export const VERSION = "1.5.7";
+export const VERSION = "1.5.8";
 let key = null;          // chave dos dados (em memória enquanto o app está aberto)
 export let S = null;     // estado
 let saveT = null, saving = Promise.resolve();
@@ -104,6 +104,8 @@ function migrate() {
     for (const p of S.posts || []) { const m = mv[p.t]; if (m && p.d === m[2] && (p.status || "planejado") === "planejado") { p.d = m[0]; p.h = m[1]; } }
     S.ui.datas0812 = true;
   }
+  // carrosséis: guarda o título original para achar as 5 opções prontas mesmo se ela mudar o título depois
+  if (!S.ui.opk1) { for (const p of S.posts || []) if (p.f === "C" && !p.opk) p.opk = p.t; S.ui.opk1 = true; }
   if (S.ui.cor === "#e3a92b" || S.ui.cor === "#c6a46a") S.ui.cor = "#c9ad95"; // nova identidade (nude editorial)
   if (typeof S.consultorio.msgConfirmacao === "string") S.consultorio.msgConfirmacao = S.consultorio.msgConfirmacao.replace("nutricionista Passando", "nutricionista. Passando");
 }
