@@ -25,27 +25,46 @@ let playerLiberado = false;
 function liberarPlayer() { if (playerLiberado) return; try { player.src = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA="; const p = player.play(); if (p && p.catch) p.catch(() => {}); playerLiberado = true; } catch (e) {} }
 document.addEventListener("pointerdown", liberarPlayer, { capture: true, once: true });
 const TTS = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts", "gemini-2.5-flash-preview-tts"];
+// ---------- limite diário da voz natural (Google grátis) ----------
+export const LIMITE_VOZ = 20; // plano grátis do Google: cerca de 10 por dia em cada um dos 2 modelos de voz (e no máximo 3 por minuto)
+const diaGoogle = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }); // o Google renova às 5h de Salvador
+export function usoVoz() { const u = St.S.ia.vozUso || {}; return u.dia === diaGoogle() ? { n: u.n || 0, esgotado: !!u.esgotado, fora: u.fora || [] } : { n: 0, esgotado: false, fora: [] }; }
+function marcaVoz(esgotado, modeloFora) { const u = usoVoz(); const fora = modeloFora ? [...new Set([...u.fora, modeloFora])] : u.fora; St.S.ia.vozUso = { dia: diaGoogle(), n: u.n + (esgotado || modeloFora ? 0 : 1), esgotado: esgotado || u.esgotado || fora.length >= 2, fora }; St.save(); document.querySelectorAll("[data-usovoz]").forEach(e => { e.outerHTML = barraVoz(); }); }
+export function barraVoz() {
+  const u = usoVoz(), pct = u.esgotado ? 100 : Math.min(100, Math.round(u.n / LIMITE_VOZ * 100));
+  return `<div class="usovoz" data-usovoz><div class="row small" style="justify-content:space-between"><span>Voz natural hoje</span><b>${u.esgotado ? "esgotada · volta às 5h" : `${u.n} de ~${LIMITE_VOZ}`}</b></div><div class="bar"><i style="width:${pct}%;${pct >= 80 ? "background:var(--red)" : ""}"></i></div><p class="small muted" style="margin:4px 0 0">Quando acabar, a Bella continua respondendo com a voz do celular. Renova todo dia às 5h.</p></div>`;
+}
 async function vozGoogle(texto) {
+  if (usoVoz().esgotado) throw new Error("limite do dia");
   const key = (St.S.ia.chave || "").trim(); if (!key || (St.S.ia.provedor || "gemini") !== "gemini") throw new Error("sem chave");
   if (ttsFalhou >= 2) throw new Error("voz do Google indisponível");
-  const lista = St.S.ia.ttsOk ? [St.S.ia.ttsOk] : TTS.slice(0, 2);
+  const fora = usoVoz().fora; const lista = [...new Set([St.S.ia.ttsOk, ...TTS.slice(0, 2)])].filter(m => m && !fora.includes(m));
   for (const m of lista) {
     const ac = new AbortController(); const tm = setTimeout(() => ac.abort(), 7000);
     try {
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: "POST", signal: ac.signal, headers: { "content-type": "application/json", "x-goog-api-key": key },
         body: JSON.stringify({ contents: [{ parts: [{ text: texto }] }], generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Despina" } } } } }) });
       clearTimeout(tm);
-      if (!r.ok) continue;
+      if (!r.ok) {
+        if (r.status === 429) {
+          const msg = await r.text().catch(() => "");
+          if (/day|diári|PerDay/i.test(msg)) { marcaVoz(false, m); if (St.S.ia.ttsOk === m) St.S.ia.ttsOk = ""; continue; } // acabou o do dia neste modelo: tenta o outro
+          throw new Error("limite do minuto"); // muitas seguidas: esta resposta sai com a voz do celular
+        }
+        continue;
+      }
       const j = await r.json(); const part = (j.candidates?.[0]?.content?.parts || []).find(x => x.inlineData || x.inline_data);
       const d = part && (part.inlineData || part.inline_data); if (!d) continue;
       if (St.S.ia.ttsOk !== m) { St.S.ia.ttsOk = m; St.save(); }
+      marcaVoz(false);
       const pcm = Uint8Array.from(atob(d.data), c => c.charCodeAt(0)); const rate = Number((d.mimeType || d.mime_type || "").match(/rate=(\d+)/)?.[1]) || 24000;
       if (/wav|mpeg|mp3/i.test(d.mimeType || d.mime_type || "")) return new Blob([pcm], { type: d.mimeType || d.mime_type });
       const h = new DataView(new ArrayBuffer(44)); const w = (o, s) => [...s].forEach((c, i) => h.setUint8(o + i, c.charCodeAt(0)));
       w(0, "RIFF"); h.setUint32(4, 36 + pcm.length, true); w(8, "WAVE"); w(12, "fmt "); h.setUint32(16, 16, true); h.setUint16(20, 1, true); h.setUint16(22, 1, true);
       h.setUint32(24, rate, true); h.setUint32(28, rate * 2, true); h.setUint16(32, 2, true); h.setUint16(34, 16, true); w(36, "data"); h.setUint32(40, pcm.length, true);
       return new Blob([h.buffer, pcm], { type: "audio/wav" });
-    } catch (e) { clearTimeout(tm); }
+    } catch (e) { clearTimeout(tm); if (/limite/.test(e.message)) throw e; }
+  if (usoVoz().esgotado) throw new Error("limite do dia");
   }
   ttsFalhou++; if (St.S.ia.ttsOk) { St.S.ia.ttsOk = ""; St.save(); }
   throw new Error("voz do Google indisponível");
@@ -66,11 +85,12 @@ function vozCelular(texto, fim) {
 }
 let urlFala = "";
 export function pararFala() { try { player.pause(); } catch (e) {} try { speechSynthesis.cancel(); } catch (e) {} }
-export async function falar(texto, fim) {
+export async function falar(texto, fim, { natural = true } = {}) {
   texto = String(texto).replace(/[*_#>`]/g, "").replace(/\p{Extended_Pictographic}/gu, "");
   if (St.S.ui.vozMudo) { fim && fim(); return; }
   let acabou = false; const ok = () => { if (!acabou) { acabou = true; fim && fim(); } };
   try {
+    if (!natural) throw new Error("voz do celular");
     const blob = await vozGoogle(texto);
     if (urlFala) URL.revokeObjectURL(urlFala); urlFala = URL.createObjectURL(blob);
     player.onended = ok; player.onerror = () => { if (!acabou) vozCelular(texto, ok); };
@@ -130,6 +150,7 @@ export function abrir({ saudacao = false } = {}) {
   const bolhas = () => conversa.map(m => `<div class="card ${m.q ? "" : "line"}" style="${m.q ? "margin-left:14%;background:color-mix(in srgb,var(--must) 30%,var(--glass))" : "margin-right:10%"}">${esc(m.t)}</div>`).join("");
   const corpo = () => `<div style="text-align:center;margin-top:10px">
       <div class="bella-topo ${estado}">${bella(92)}</div>
+      ${St.S.ui.vozMudo ? "" : barraVoz()}
       <button class="mic ${estado}" id="mic" aria-label="Falar">${estado === "gravando" ? ic("parar") : ic("microfone")}</button>
       <p class="muted" id="est">${estado === "gravando" ? (parcial ? "“" + esc(parcial) + "” · toque para enviar" : "Ouvindo… toque para enviar") : estado === "pensando" ? "Pensando…" + (detalhe ? " " + esc(detalhe) : "") : estado === "falando" ? "Falando… (toque no microfone para interromper)" : "Toque no microfone e fale"}</p></div>
     <div id="cv">${bolhas()}</div>

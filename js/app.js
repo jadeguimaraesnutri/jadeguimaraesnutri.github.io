@@ -175,13 +175,13 @@ function enter(first) {
   if (!first) {
     // chave nova vinda de um link: entra sozinha só se ainda não houver chave; se já houver, pergunta antes de trocar
     const k = Voz.chavePendente();
-    if (k && !St.S.ia.chave) { Voz.usarChave(St.S, k); St.save(); toast("A Bella, sua secretária, está pronta", 3500); setTimeout(() => Voz.abrir(), 900); }
+    if (k && !St.S.ia.chave) { Voz.usarChave(St.S, k); St.S.ia.saudou = true; St.save(); toast("A Bella, sua secretária, está pronta", 3500); if (!St.S.ui.tourFeito) setTimeout(() => import("./tour.js").then(m => m.iniciar()), 900); else setTimeout(() => Voz.abrir({ saudacao: true }), 900); }
     else if (k && k !== St.S.ia.chave) setTimeout(async () => {
       if (await ask("Trocar a chave da assistente de IA?", { ok: "Trocar", detail: "Esse link trouxe uma chave diferente da que está no app. Só confirme se foi você que pediu essa troca." })) { Voz.usarChave(St.S, k); St.save(); toast("Chave da assistente trocada"); }
     }, 700);
   }
   Voz.fab();
-  if (first) setTimeout(() => { if (St.S.ia.chave) Voz.abrir({ saudacao: true }); else import("./views/inicio.js").then(m => m.welcomeTour && m.welcomeTour()); }, 500);
+  if (first) setTimeout(() => { if (St.S.ia.chave) { St.S.ia.saudou = true; St.save(); import("./tour.js").then(m => m.iniciar()); } else import("./views/inicio.js").then(m => m.welcomeTour && m.welcomeTour()); }, 500);
   startReminders();
   if (window.__auth) {
     const a = window.__auth; window.__auth = null;

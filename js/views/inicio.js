@@ -54,14 +54,14 @@ export function render(root) {
       <a class="tile" href="#/financeiro"><span class="ic">${ic("carteira")}</span><b>Financeiro</b><span>Pix, recebidos e gastos</span></a>
       <a class="tile" href="#/ia"><span class="ic">${ic("brilho")}</span><b>IA</b><span>Criar posts e analisar o mês</span></a>
     </div>
-    <p style="text-align:center;margin-top:22px"><button class="btn sec sm" id="tour">Como usar o app</button></p>
+    <p style="text-align:center;margin-top:22px"><button class="btn sec sm" id="tour">Fazer o tour com a Bella</button></p>
   </div>`;
   root.onclick = e => {
     const p = e.target.closest("[data-post]"); if (p) return openPost(p.dataset.post, () => render(root));
     const g = e.target.closest("[data-go]"); if (!g) return;
     if (g.dataset.go === "instalar") return installGuide(); location.hash = g.dataset.go;
   };
-  $("#tour", root).onclick = welcomeTour;
+  $("#tour", root).onclick = () => { if (St.S.ia.chave) import("../tour.js").then(m => m.iniciar()); else welcomeTour(); };
 }
 function addDaysStr(s, n) { const d = pd(s); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
 
