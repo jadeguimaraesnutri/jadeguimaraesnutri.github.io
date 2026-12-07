@@ -103,16 +103,21 @@ function keypad({ title, sub, onDone, extra = "" }) {
 }
 
 // ---------- primeiro acesso ----------
+const instalado = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+const iosSafari = () => /iPad|iPhone|iPod/.test(navigator.userAgent) && !instalado();
+const temChave = () => { try { return !!sessionStorage.getItem("jn-ia"); } catch (e) { return false; } };
 async function onboarding() {
   $("#tabs").hidden = true;
   app.innerHTML = `<div class="top"><div class="wrap"><div class="brand">${logo(54)}${assinatura()}</div><h1 style="margin-top:16px">Oi, Jade!</h1><p>Seu conteúdo, suas consultas e seu dinheiro, tudo num lugar só.</p></div></div>
   <div class="wrap">
     <div class="card"><h3>O que tem aqui</h3><p>${ic("agenda")} 3 meses de posts prontos, com roteiro, legenda e horário</p><p>${ic("camera")} Câmera com teleprompter e editor de vídeo</p><p>${ic("ficha")} Agenda, pacientes, plano alimentar com a Tabela TACO</p><p>${ic("dinheiro")} Cobrança por Pix e controle financeiro</p><p>${ic("brilho")} IA para criar conteúdo com você</p></div>
+    ${iosSafari() ? `<div class="warnbox"><b>Antes de começar, instale o app.</b> Toque em Compartilhar e depois em "Adicionar à Tela de Início". Depois abra pelo ícone novo e comece por lá. O que for criado aqui no Safari não aparece no ícone.</div>` : ""}
     <div class="hint"><b>Seus dados ficam só no seu celular, protegidos por senha.</b> Ninguém mais tem acesso, nem quem fez o app.</div>
-    <button class="btn block" id="go">Começar</button>
+    ${temChave() ? "" : `<label>Chave da Bella <small>(opcional: veio na mensagem do Gabriel)</small><input id="chv" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Cole aqui a chave"></label>`}
+    <button class="btn ${iosSafari() ? "sec " : ""}block" id="go">${iosSafari() ? "Começar aqui no Safari mesmo assim" : "Começar"}</button>
     <p class="small muted" style="margin-top:14px;text-align:center">Trocou de celular? <button class="btn sec sm" id="rest">Restaurar uma cópia</button></p>
   </div>`;
-  $("#go").onclick = () => createPin();
+  $("#go").onclick = () => { const c = $("#chv")?.value.trim(); if (c && c.length >= 20) try { sessionStorage.setItem("jn-ia", c); } catch (e) {} createPin(); };
   $("#rest").onclick = () => import("./views/manutencao.js").then(m => m.restoreFlow(true));
 }
 function createPin() {

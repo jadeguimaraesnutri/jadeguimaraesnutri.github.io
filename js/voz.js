@@ -245,6 +245,16 @@ export function pegarChaveDoLink() {
   const h = location.hash || ""; const m = h.match(/^#ia=([A-Za-z0-9_.\-]{20,})/);
   if (!m) return;
   try { sessionStorage.setItem("jn-ia", m[1]); } catch (e) {}
+  const instalado = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  if (!instalado) {
+    // ao "Adicionar à Tela de Início", o ícone abre já com a chave (o app instalado tem armazenamento separado do navegador)
+    try {
+      const man = { name: "JG NUTRI", short_name: "JG NUTRI", start_url: location.origin + location.pathname + "#ia=" + m[1], scope: location.origin + location.pathname, display: "standalone", background_color: "#f6f1e9", theme_color: "#c9ad95",
+        icons: [{ src: location.origin + location.pathname + "icons/icon-192.png", sizes: "192x192", type: "image/png" }, { src: location.origin + location.pathname + "icons/icon-512.png", sizes: "512x512", type: "image/png" }] };
+      const l = document.querySelector('link[rel="manifest"]'); if (l) l.href = "data:application/manifest+json," + encodeURIComponent(JSON.stringify(man));
+    } catch (e) {}
+    return;
+  }
   history.replaceState(null, "", location.pathname);
 }
 export function chavePendente() { let k = null; try { k = sessionStorage.getItem("jn-ia"); sessionStorage.removeItem("jn-ia"); } catch (e) {} return k; }

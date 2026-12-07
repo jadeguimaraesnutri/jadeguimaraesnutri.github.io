@@ -1,5 +1,5 @@
 // Service worker: deixa o app abrir sem internet e mostra notificações.
-const V = "jade-v1.5.4";
+const V = "jade-v1.5.5";
 const SHELL = ["./", "index.html", "css/app.css", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png",
   "js/app.js", "js/ui.js", "js/store.js", "js/db.js", "js/crypto.js", "js/content.js", "js/recorder.js", "js/pix.js", "js/ai.js", "js/cloud.js", "js/editor-core.js",
   "js/views/inicio.js", "js/views/conteudo.js", "js/views/agenda.js", "js/views/pacientes.js", "js/views/paciente.js", "js/views/mais.js", "js/views/editor.js",

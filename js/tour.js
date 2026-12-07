@@ -23,6 +23,7 @@ let el = null, i = 0, tw = 0;
 const ABA = r => ({ "#/inicio": "inicio", "#/conteudo": "conteudo", "#/agenda": "agenda", "#/pacientes": "pacientes" }[r] || "mais");
 export function iniciar() {
   closeAllSheets(true); parar(false); i = 0;
+  if (St.isOpen()) { St.S.ui.tourFeito = true; St.save(); } // nunca repete sozinho
   el = document.createElement("div"); el.className = "tourb"; document.body.appendChild(el);
   document.body.classList.add("emtour"); mostrar();
 }

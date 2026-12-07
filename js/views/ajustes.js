@@ -39,6 +39,7 @@ export function render(root) {
     <div class="card"><h3>Mensagens automáticas</h3><p class="small muted">Use {nome}, {quando}, {modalidade} e {local}: o app troca pelos dados da consulta.</p>
       ${field("msgConfirmacao", "Confirmação de consulta", S.consultorio.msgConfirmacao, { type: "textarea", attrs: 'rows="4"' })}${field("msgRetorno", "Convite de retorno", S.consultorio.msgRetorno, { type: "textarea", attrs: 'rows="3"' })}
       <button class="btn sec block" id="sm">Salvar mensagens</button></div>
+    <div class="card"><h3>Ajuda</h3><button class="btn sec block" id="tourb">Fazer o tour com a Bella de novo</button></div>
     <div class="card"><h3>Consultas</h3><button class="btn sec block" id="cc">Valores, horários e Pix</button></div>
     <div class="card"><h3>Segurança</h3>
       <label class="ck"><input type="checkbox" id="lb" ${lembrar ? "checked" : ""}> Não pedir senha toda vez neste celular</label>
@@ -75,6 +76,7 @@ export function render(root) {
   $("#sp", root).onclick = () => { const f = formData(root); for (const k of ["nome", "crn", "especialidade", "email", "whatsapp", "instagram", "endereco", "cidade"]) P[k] = k === "instagram" ? f[k].replace(/^@/, "") : f[k]; St.save(); toast("Perfil salvo"); };
   $("#sm", root).onclick = () => { const f = formData(root); S.consultorio.msgConfirmacao = f.msgConfirmacao; S.consultorio.msgRetorno = f.msgRetorno; St.save(); toast("Mensagens salvas"); };
   $("#cc", root).onclick = () => setupConsultorio();
+  $("#tourb", root).onclick = () => { if (St.S.ia.chave) import("../tour.js").then(m => m.iniciar()); else import("./inicio.js").then(m => m.welcomeTour()); };
   $("#nt", root).onchange = async e => {
     if (e.target.checked) {
       if (!("Notification" in window)) { e.target.checked = false; return toast("Este navegador não mostra avisos. Instale o app na tela inicial primeiro.", 4000); }
