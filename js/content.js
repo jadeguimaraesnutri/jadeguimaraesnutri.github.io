@@ -18,6 +18,25 @@ export const CEN = {
 };
 export const pil = p => PIL[p] || ["Conteúdo", "#b8860b"];
 export const sorted = () => [...St.S.posts].sort((a, b) => (a.d + (a.h || "")).localeCompare(b.d + (b.h || "")));
+// ---------- carrossel: o que fazer e onde buscar cada coisa ----------
+function guiaCarrossel() {
+  return `<div class="hint small guia" style="margin:8px 0"><b>Como montar em 10 minutos</b><br>
+    1. Toque em <b>Montar no Canva</b>: os textos dos slides já vão copiados e o Canva abre.<br>
+    2. No Canva, escolha um modelo de <b>carrossel do Instagram (4:5)</b>. Use sempre o mesmo modelo: vira a sua identidade.<br>
+    3. Em cada slide, toque em <b>Copiar texto</b> aqui e cole lá.<br>
+    4. Para as imagens, use os botões de cada slide: <b>foto sua</b> ou <b>buscar foto grátis</b> já com a busca pronta.<br>
+    5. Baixe como PNG, poste e toque em <b>Copiar legenda</b>.</div>`;
+}
+function ondeBuscar(s, i) {
+  const v = String(s.visual || ""), bts = [`<button type="button" class="btn sec sm" data-cps="${i}">${ic("copiar")} Copiar texto</button>`];
+  const qs = [...v.matchAll(/'([^']{3,60})'/g)].map(m => m[1]);
+  if (/banco/i.test(v) && qs.length) {
+    const q = encodeURIComponent(qs[0]);
+    bts.push(`<a class="btn sec sm" href="https://www.pexels.com/pt-br/procurar/${q}/" target="_blank" rel="noopener">${ic("imagem")} Foto grátis (Pexels)</a>`, `<a class="btn sec sm" href="https://unsplash.com/s/fotos/${q}" target="_blank" rel="noopener">${ic("buscar")} Unsplash</a>`);
+  }
+  const dica = /foto dela|foto sua/i.test(v) ? "Use uma foto sua: tire no cenário e com a roupa indicados acima, com luz de janela." : /fundo liso|cor da marca/i.test(v) ? "Fundo liso na cor da sua marca, só com a frase no centro." : /ilustra/i.test(v) ? "No Canva, busque em Elementos por um desenho simples desse tema." : "";
+  return `<div class="row wrapr" style="gap:6px;margin-top:6px">${bts.join("")}</div>${dica ? `<p class="small muted" style="margin:6px 0 0">${dica}</p>` : ""}`;
+}
 export const scriptText = p => (p.cenas || []).map(c => c.fala).filter(Boolean).join("\n\n") || (p.slides || []).map(s => s.txt).join("\n\n");
 
 export function postRow(p) {
@@ -32,7 +51,7 @@ export function openPost(id, onChange, swap = false) {
   const scenes = (p.cenas || []).map((c, i) => `<div class="scene"><div class="tt">Cena ${i + 1} · ${esc(c.tempo || "")}</div><dl class="kv">
       ${c.fala ? `<dt>Fala</dt><dd>${nl2br(c.fala)}</dd>` : ""}${c.tela ? `<dt>Texto na tela</dt><dd>${nl2br(c.tela)}</dd>` : ""}
       ${c.enq ? `<dt>Câmera</dt><dd>${nl2br(c.enq)}</dd>` : ""}${c.banco ? `<dt>Banco de imagens</dt><dd>${nl2br(c.banco)}</dd>` : ""}</dl></div>`).join("");
-  const slides = (p.slides || []).map((s, i) => `<div class="scene"><div class="tt">${p.f === "P" ? "Item" : "Slide"} ${i + 1}</div><dl class="kv"><dt>Texto</dt><dd>${nl2br(s.txt)}</dd>${s.visual ? `<dt>Visual</dt><dd>${nl2br(s.visual)}</dd>` : ""}</dl></div>`).join("");
+  const slides = (p.f === "C" && (p.slides || []).length ? guiaCarrossel() : "") + (p.slides || []).map((s, i) => `<div class="scene"><div class="tt">${p.f === "P" ? "Item" : "Slide"} ${i + 1}</div><dl class="kv"><dt>Texto</dt><dd>${nl2br(s.txt)}</dd>${s.visual ? `<dt>Visual</dt><dd>${nl2br(s.visual)}</dd>` : ""}</dl>${ondeBuscar(s, i)}</div>`).join("");
   const body = `<div style="--pc:${pc}">
     <div class="chips" style="margin-top:8px"><span class="pill">${esc(pn)}</span><span class="pill o">${FMT[p.f] || ""}</span><span class="pill o">${esc(fmtDL(p.d))} · ${esc(p.h || "")}</span><span class="pill o">${(STATUS[p.status] || STATUS.planejado)[0]}</span>${p.ia_gerado ? `<span class="pill o">Feito com apoio de IA</span>` : ""}</div>
     <h2 style="margin:12px 0 6px">${esc(p.t)}</h2>
@@ -56,7 +75,10 @@ export function openPost(id, onChange, swap = false) {
   </div>`;
   const s = (swap ? swapSheet : sheet)({ title: `${fmtD(p.d)} · ${FMT[p.f] || ""}`, body, onMount: el => {
     showVideoOf(p, $("#pvid", el));
-    el.addEventListener("click", e => { const a = e.target.closest("[data-a]"); if (!a || a.tagName === "INPUT") return; act(a.dataset.a, p, onChange); });
+    el.addEventListener("click", e => {
+      const c = e.target.closest("[data-cps]"); if (c) { const sl = (p.slides || [])[Number(c.dataset.cps)]; if (sl) copy(sl.txt, `Texto do slide ${Number(c.dataset.cps) + 1} copiado`); return; }
+      const a = e.target.closest("[data-a]"); if (!a || a.tagName === "INPUT") return; act(a.dataset.a, p, onChange);
+    });
     el.addEventListener("change", e => { if (e.target.dataset.a === "feito") { p.status = e.target.checked ? "postado" : "planejado"; if (e.target.checked) p.postadoEm = St.nowISO(); St.save(); onChange && onChange(); toast(e.target.checked ? "Boa! Post marcado" : "Desmarcado"); } });
   } });
   return s;

@@ -387,3 +387,4 @@ body.emtour #fabvoz{display:none}
 .tb-t{min-height:4.4em}
 #tabs a.tour-alvo .ti{animation:alvo 1.6s var(--suave) infinite}
 @keyframes alvo{0%,100%{transform:translateY(-2px) scale(1.08)}50%{transform:translateY(-5px) scale(1.18)}}
+.guia b{display:inline!important}
