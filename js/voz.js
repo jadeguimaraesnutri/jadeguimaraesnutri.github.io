@@ -58,12 +58,12 @@ Você ajuda com: ideias de conteúdo, legendas, explicar como usar o app, inform
 Telas do app que você pode abrir: ${Object.entries(ROTAS).map(([k, v]) => `${k} (${v})`).join(", ")}.
 Responda SOMENTE em JSON: {"ouvi": "o que a Jade disse, transcrito", "resposta": "sua fala", "abrir": "nome-da-tela ou vazio"}`;
 
-async function perguntar({ audio, texto }) {
+async function perguntar({ audio, texto }, progresso) {
   const hist = conversa.slice(-6).map(m => `${m.q ? "Jade" : "Assistente"}: ${m.t}`).join("\n");
   const prompt = `${contexto()}\n${hist ? "Conversa até agora:\n" + hist + "\n" : ""}${audio ? "A Jade falou no áudio anexo." : "A Jade escreveu: " + texto}`;
-  const raw = await AI.ask(prompt, { system: AI.REGRAS + "\n\n" + INSTR, images: audio ? [audio] : [], json: true, maxTokens: 1500 });
+  const raw = await AI.ask(prompt, { system: AI.REGRAS + "\n\n" + INSTR, images: audio ? [audio] : [], json: true, maxTokens: 1500, limite: audio ? 40000 : 25000, rapido: true, progresso });
   let j; try { j = AI.parseJSON(raw); } catch (e) { j = { resposta: String(raw).slice(0, 400) }; }
-  return { ouvi: j.ouvi || texto || "", resposta: j.resposta || "Desculpa, não entendi. Pode repetir?", abrir: ROTAS[j.abrir] ? j.abrir : "" };
+  return { ouvi: texto ? "" : (j.ouvi || ""), resposta: j.resposta || "Desculpa, não entendi. Pode repetir?", abrir: ROTAS[j.abrir] ? j.abrir : "" };
 }
 
 // ---------- tela da assistente ----------
@@ -72,22 +72,24 @@ export function abrir({ saudacao = false } = {}) {
   // a primeira vez que a assistente abre (com a chave ligada), ela se apresenta falando
   if (!St.S.ia.saudou) { saudacao = true; St.S.ia.saudou = true; St.save(); }
   if ((St.S.ia.provedor || "gemini") !== "gemini") { toast("A conversa por voz usa o Google Gemini. Troque em Mais → Inteligência Artificial.", 4500); }
-  let rec = null, stream = null, chunks = [], estado = "pronto";
+  let rec = null, stream = null, chunks = [], estado = "pronto", detalhe = "", sr = null, parcial = "";
+  // iPhone (Safari) e Chrome têm reconhecimento de fala próprio: transcreve no celular e manda só o texto (mais rápido e confiável)
+  const SR = window.__semSR ? null : (window.SpeechRecognition || window.webkitSpeechRecognition);
   const bolhas = () => conversa.map(m => `<div class="card ${m.q ? "" : "line"}" style="${m.q ? "margin-left:14%;background:color-mix(in srgb,var(--must) 30%,var(--glass))" : "margin-right:10%"}">${esc(m.t)}</div>`).join("");
   const corpo = () => `<div style="text-align:center;margin-top:10px">
       <button class="mic ${estado}" id="mic" aria-label="Falar">${estado === "gravando" ? ic("parar") : ic("microfone")}</button>
-      <p class="muted" id="est">${estado === "gravando" ? "Ouvindo… toque para enviar" : estado === "pensando" ? "Pensando…" : estado === "falando" ? "Falando… (toque no microfone para interromper)" : "Toque no microfone e fale"}</p></div>
+      <p class="muted" id="est">${estado === "gravando" ? (parcial ? "“" + esc(parcial) + "” · toque para enviar" : "Ouvindo… toque para enviar") : estado === "pensando" ? "Pensando…" + (detalhe ? " " + esc(detalhe) : "") : estado === "falando" ? "Falando… (toque no microfone para interromper)" : "Toque no microfone e fale"}</p></div>
     <div id="cv">${bolhas()}</div>
     <div class="row" style="margin-top:8px"><input id="tx" placeholder="Ou escreva aqui" style="flex:1"><button class="btn sm" id="env">Enviar</button></div>
     <label class="ck small"><input type="checkbox" id="mudo" ${St.S.ui.vozMudo ? "checked" : ""}> Responder só por escrito (sem voz)</label>
     <p class="small muted">${ic("cadeado")} Não fale nomes ou dados de pacientes aqui. A assistente usa o Google Gemini.</p>`;
-  const s = sheet({ title: "Assistente", body: corpo(), onClose: () => { try { speechSynthesis.cancel(); } catch (e) {} if (stream) stream.getTracks().forEach(t => t.stop()); },
+  const s = sheet({ title: "Assistente", body: corpo(), onClose: () => { try { speechSynthesis.cancel(); } catch (e) {} if (sr) try { sr.onend = null; sr.abort(); } catch (e) {} if (stream) stream.getTracks().forEach(t => t.stop()); },
     onMount: el => {
       const atualizar = () => { s.update(corpo()); const cv = $("#cv", s.el); cv && cv.lastElementChild && cv.lastElementChild.scrollIntoView({ block: "end" }); };
       const responder = async entrada => {
-        estado = "pensando"; atualizar();
+        estado = "pensando"; detalhe = ""; atualizar();
         try {
-          const r = await perguntar(entrada);
+          let n = 0; const r = await perguntar(entrada, () => { if (n++) { detalhe = "(tentando de novo)"; const e = $("#est", s.el); if (e) e.textContent = "Pensando… " + detalhe; } });
           if (r.ouvi) conversa.push({ q: true, t: r.ouvi }); conversa.push({ q: false, t: r.resposta });
           estado = "falando"; atualizar();
           falar(r.resposta, () => { if (estado === "falando") { estado = "pronto"; atualizar(); } });
@@ -98,7 +100,18 @@ export function abrir({ saudacao = false } = {}) {
         acordarVoz();
         if (estado === "falando") { try { speechSynthesis.cancel(); } catch (e) {} estado = "pronto"; atualizar(); return; }
         if (estado === "pensando") return;
-        if (estado === "gravando") { rec.stop(); return; }
+        if (estado === "gravando") { if (sr) sr.stop(); else rec.stop(); return; }
+        if (SR) {
+          parcial = ""; let final = "";
+          try { sr = new SR(); } catch (e) { sr = null; }
+          if (sr) {
+            sr.lang = "pt-BR"; sr.interimResults = true; sr.continuous = false; sr.maxAlternatives = 1;
+            sr.onresult = ev => { let t = ""; for (const r of ev.results) t += r[0].transcript; parcial = t; if (ev.results[ev.results.length - 1].isFinal) final = t; const e = $("#est", s.el); if (e) e.textContent = "“" + t + "” · toque para enviar"; };
+            sr.onerror = ev => { if (ev.error === "not-allowed" || ev.error === "service-not-allowed") toast("Permita o microfone e o reconhecimento de fala para este site (Ajustes do iPhone → Safari).", 5000); };
+            sr.onend = () => { const t = (final || parcial).trim(); sr = null; if (!t) { estado = "pronto"; atualizar(); return toast("Não ouvi nada. Toque e fale de novo."); } conversa.push({ q: true, t }); responder({ texto: t }); };
+            try { sr.start(); estado = "gravando"; atualizar(); return; } catch (e) { sr = null; }
+          }
+        }
         try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
         catch (e) { toast("Permita o uso do microfone para falar com a assistente.", 4000); return; }
         chunks = []; rec = new MediaRecorder(stream);
@@ -112,6 +125,7 @@ export function abrir({ saudacao = false } = {}) {
         rec.start(); estado = "gravando"; atualizar();
         setTimeout(() => { if (rec && rec.state === "recording") rec.stop(); }, 30000);
       };
+      // a resposta escrita da pessoa já aparece antes de mandar
       $("#env", el).onclick = () => { const t = $("#tx", el).value.trim(); if (!t) return; conversa.push({ q: true, t }); responder({ texto: t }); };
       $("#tx", el).onkeydown = e => { if (e.key === "Enter") $("#env", el).click(); };
       $("#mudo", el).onchange = e => { St.S.ui.vozMudo = e.target.checked; St.save(); if (e.target.checked) try { speechSynthesis.cancel(); } catch (er) {} };

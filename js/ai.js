@@ -18,10 +18,13 @@ export const hasKey = () => !!(St.S.ia.chave || "").trim();
 
 function modelOf(p) { return (St.S.ia.modelo || "").trim() || PROV[p].modelos[0]; }
 
-async function jfetch(url, opt) {
+async function jfetch(url, opt, limite = 120000) {
   let r;
-  try { r = await fetch(url, { ...opt, signal: AbortSignal.timeout ? AbortSignal.timeout(120000) : undefined }); }
-  catch (e) { throw new Error(e && e.name === "TimeoutError" ? "A IA demorou demais para responder. Tente de novo." : "Sem internet ou o provedor bloqueou a conexão."); }
+  // tempo máximo de espera (sem depender de AbortSignal.timeout, que falta em alguns iPhones)
+  const ac = new AbortController(); const tm = setTimeout(() => ac.abort(), limite);
+  try { r = await fetch(url, { ...opt, signal: ac.signal }); }
+  catch (e) { clearTimeout(tm); const er = new Error(ac.signal.aborted ? "A IA demorou demais para responder. Tente de novo." : "Sem internet ou o provedor bloqueou a conexão."); if (ac.signal.aborted) er.status = 504; throw er; }
+  clearTimeout(tm);
   let j = null; try { j = await r.json(); } catch (e) {}
   if (!r.ok) {
     const m = (j && (j.error?.message || j.error?.type || j.message)) || r.statusText;
@@ -36,14 +39,14 @@ async function jfetch(url, opt) {
 }
 
 // images: [{mime, b64}]
-export async function ask(prompt, { system = REGRAS, images = [], json = false, maxTokens = 8000 } = {}) {
+export async function ask(prompt, { system = REGRAS, images = [], json = false, maxTokens = 8000, limite = 120000, rapido = false, progresso = null } = {}) {
   if (!hasKey()) throw new Error("Cadastre sua chave de IA em Mais → Inteligência Artificial (é grátis com o Google).");
   const p = St.S.ia.provedor || "gemini", key = St.S.ia.chave.trim();
   // tenta primeiro o modelo que já funcionou; se um modelo não existir mais ou não estiver liberado para a chave, passa para o próximo
   const lista = St.S.ia.modelo ? [St.S.ia.modelo] : [...new Set([St.S.ia.modeloOk, ...PROV[p].modelos].filter(Boolean))];
   let last;
   for (const model of lista) {
-    try { const t = await call(p, key, model, prompt, system, images, json, Math.max(maxTokens, 4096)); if (St.S.ia.modeloOk !== model) { St.S.ia.modeloOk = model; St.save(); } return t; }
+    try { progresso && progresso(model); const t = await call(p, key, model, prompt, system, images, json, Math.max(maxTokens, 4096), limite, rapido); if (St.S.ia.modeloOk !== model) { St.S.ia.modeloOk = model; St.save(); } return t; }
     catch (e) {
       last = e; if (e.chave || !e.status) throw e;
       if (St.S.ia.modeloOk === model) St.S.ia.modeloOk = "";
@@ -54,12 +57,18 @@ export async function ask(prompt, { system = REGRAS, images = [], json = false, 
   throw last;
 }
 
-async function call(p, key, model, prompt, system, images, json, maxTokens) {
+async function call(p, key, model, prompt, system, images, json, maxTokens, limite = 120000, rapido = false) {
   if (p === "gemini") {
     const parts = [...images.map(i => ({ inline_data: { mime_type: i.mime, data: i.b64 } })), { text: prompt }];
     const body = { system_instruction: { parts: [{ text: system }] }, contents: [{ role: "user", parts }], generationConfig: { temperature: 0.8, maxOutputTokens: maxTokens } };
     if (json) body.generationConfig.responseMimeType = "application/json";
-    const j = await jfetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": key }, body: JSON.stringify(body) });
+    // conversa por voz: pede para a IA "pensar pouco" e responder rápido
+    if (rapido) body.generationConfig.thinkingConfig = /^gemini-2\.5/.test(model) ? { thinkingBudget: 0 } : { thinkingLevel: "low" };
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    const opt = b => ({ method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": key }, body: JSON.stringify(b) });
+    let j;
+    try { j = await jfetch(url, opt(body), limite); }
+    catch (e) { if (rapido && e.status === 400 && /thinking/i.test(e.raw || e.message)) { delete body.generationConfig.thinkingConfig; j = await jfetch(url, opt(body), limite); } else throw e; }
     const t = (j.candidates?.[0]?.content?.parts || []).filter(x => !x.thought).map(x => x.text || "").join("");
     if (!t) throw new Error("A IA não respondeu (pode ter bloqueado o tema). Reformule o pedido.");
     return t;
