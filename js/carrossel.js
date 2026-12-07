@@ -6,19 +6,19 @@ import { blobGet, blobSet } from "./db.js";
 import { ic } from "./icons.js";
 
 const W = 1080, H = 1350;
-const CORES = { nude: ["#ecdfd3", "#2a1f19", "#96745c"], marfim: ["#f8f3ec", "#2a1f19", "#96745c"], escuro: ["#2a1f19", "#f8f3ec", "#c9ad95"], salvia: ["#dfe2d3", "#2a1f19", "#6e7a5a"] };
-const SERIF = '"Cormorant Garamond", Georgia, serif', SANS = '-apple-system, system-ui, "Segoe UI", Roboto, sans-serif';
-const limpa = t => String(t || "").replace(/\p{Extended_Pictographic}|️/gu, "").trim();
+export const CORES = { nude: ["#ecdfd3", "#2a1f19", "#96745c"], marfim: ["#f8f3ec", "#2a1f19", "#96745c"], escuro: ["#2a1f19", "#f8f3ec", "#c9ad95"], salvia: ["#dfe2d3", "#2a1f19", "#6e7a5a"] };
+export const SERIF = '"Cormorant Garamond", Georgia, serif', SANS = '-apple-system, system-ui, "Segoe UI", Roboto, sans-serif';
+export const limpa = t => String(t || "").replace(/\p{Extended_Pictographic}|️/gu, "").trim();
 
-function linhas(ctx, txt, max) {
+export function linhas(ctx, txt, max) {
   const out = [];
   for (const par of String(txt).split("\n")) { let l = ""; for (const w of par.split(/\s+/).filter(Boolean)) { const t = l ? l + " " + w : w; if (ctx.measureText(t).width <= max) l = t; else { if (l) out.push(l); l = w; } } if (l) out.push(l); }
   return out;
 }
-function espacado(ctx, txt, x, y, tr) { const ws = [...txt].map(c => ctx.measureText(c).width); let cx = x - (ws.reduce((a, b) => a + b, 0) + tr * (ws.length - 1)) / 2; ctx.textAlign = "left"; [...txt].forEach((c, i) => { ctx.fillText(c, cx, y); cx += ws[i] + tr; }); ctx.textAlign = "center"; }
+export function espacado(ctx, txt, x, y, tr) { const ws = [...txt].map(c => ctx.measureText(c).width); let cx = x - (ws.reduce((a, b) => a + b, 0) + tr * (ws.length - 1)) / 2; ctx.textAlign = "left"; [...txt].forEach((c, i) => { ctx.fillText(c, cx, y); cx += ws[i] + tr; }); ctx.textAlign = "center"; }
 
 // desenha um slide no canvas (tamanho do Instagram 1080x1350)
-async function desenha(cv, p, s, i, n) {
+export async function desenha(cv, p, s, i, n) {
   const ctx = cv.getContext("2d"); cv.width = W; cv.height = H;
   const tipo = i === 0 ? "capa" : i === n - 1 ? "final" : "meio";
   const cor = CORES[s.cor || (tipo === "final" ? "escuro" : i % 2 ? "marfim" : "nude")] || CORES.nude;
@@ -66,14 +66,14 @@ async function desenha(cv, p, s, i, n) {
 // 5 opções por carrossel: a 1 é o texto original do post; as outras 4 vêm de data/opcoes.json.
 // Cada opção guarda as próprias edições (texto, cor, foto, legenda) e nada se perde ao trocar de opção.
 let OPS = null;
-async function carregaOpcoes() {
+export async function carregaOpcoes() {
   if (OPS) return OPS;
   try { const r = await fetch("data/opcoes.json"); OPS = r.ok ? await r.json() : {}; } catch (e) { OPS = {}; }
   return OPS;
 }
 const nomeOp = (p, k) => k === 0 ? "Original" : (((OPS || {})[p.opk || p.t] || [])[k - 1] || {}).n || `Opção ${k + 1}`;
 function modelo(p, k) { const o = ((OPS || {})[p.opk || p.t] || [])[k - 1]; return o ? { slides: o.s.map(txt => ({ txt })), leg: o.l || "" } : null; }
-function atual(p) {
+export function atual(p) {
   const k = Number(p.opSel) || 0;
   if (k === 0) return { k, slides: p.slides, get leg() { return p.leg || ""; }, set leg(v) { p.leg = v; } };
   p.ops = p.ops || {};

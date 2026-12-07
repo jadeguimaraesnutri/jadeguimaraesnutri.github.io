@@ -261,3 +261,20 @@ export function ics(evs) {
   L.push("END:VCALENDAR");
   return L.filter(Boolean).join("\r\n");
 }
+
+// ---------- retornos: quem passou do prazo e ainda não tem consulta marcada ----------
+const ultimaConsulta = id => St.S.eventos.filter(e => e.pacienteId === id && e.tipo === "consulta" && e.status === "realizada").sort((a, b) => b.inicio.localeCompare(a.inicio))[0];
+const temProxima = id => { const h = St.today(); return St.S.eventos.some(e => e.pacienteId === id && e.tipo === "consulta" && e.inicio >= h && !["cancelada", "realizada", "faltou"].includes(e.status)); };
+export function retornosPendentes() {
+  const hoje = St.today();
+  return St.S.pacientes.map(p => {
+    if (p.arquivada || temProxima(p.id)) return null;
+    const u = ultimaConsulta(p.id); if (!u) return null;
+    const d = Math.floor((Date.now() - new Date(u.inicio).getTime()) / 864e5);
+    if (d <= (p.retornoDias || 30)) return null;
+    if (p.retornoAdiado && p.retornoAdiado > hoje) return null; // convidou ou adiou: volta a aparecer depois
+    return { p, dias: d };
+  }).filter(Boolean).sort((a, b) => b.dias - a.dias);
+}
+export const msgRetorno = p => (C().msgRetorno || "").replaceAll("{nome}", (p.nome || "").split(" ")[0]);
+export function adiarRetorno(p, dias = 7) { p.retornoAdiado = addDays(St.today(), dias); St.save(); }

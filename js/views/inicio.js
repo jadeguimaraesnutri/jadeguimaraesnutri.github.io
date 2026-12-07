@@ -3,6 +3,9 @@ import * as St from "../store.js";
 import { esc, $, sheet, swapSheet, closeSheet, fmtDL, fmtMoney, pd } from "../ui.js";
 import { sorted, postRow, openPost, FMT } from "../content.js";
 import { ic } from "../icons.js";
+import { retornosPendentes, msgRetorno, adiarRetorno, newConsulta } from "../clinic.js";
+import { pendentes as resPendentes, anotar, painel as painelRes } from "../resultados.js";
+import { waLink } from "../ui.js";
 
 const saud = () => { const h = new Date().getHours(); return h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite"; };
 const primeiro = () => (St.S.perfil.nome || "Jade").split(" ")[0];
@@ -28,6 +31,7 @@ export function render(root) {
     ["Guardar a primeira cópia de segurança", !!S.manut.ultimoBackup, "#/manutencao"]
   ];
   const faltam = passos.filter(p => !p[1]);
+  const ret = S.consultorio.configurado ? retornosPendentes() : [], resP = resPendentes();
 
   root.innerHTML = `<div class="top"><div class="wrap"><div class="row"><div class="brand">${logo(42)}${assinatura()}</div><div class="sp"></div><a class="btn sec sm" href="#/ajustes" aria-label="Ajustes" style="background:rgba(255,255,255,.35);border:0;width:44px;padding:0">${ic("ajustes")}</a></div>
     <h1 style="margin-top:12px">${saud()}, ${esc(primeiro())}!</h1><p>${esc(fmtDL(hoje))}</p></div></div>
@@ -39,6 +43,11 @@ export function render(root) {
     ${postHoje.length ? `<div class="list">${postHoje.map(postRow).join("")}</div>` : `<div class="card line"><p class="muted">Sem post para hoje. ${pd(hoje).getDay() === 5 ? "Sexta é dia de stories livres" : pd(hoje).getDay() === 0 ? "Domingo é dia de gravar os vídeos da semana" : "Aproveite para gravar ou responder comentários."}</p></div>`}
     ${evHoje.length ? `<div class="list">${evHoje.map(e => `<a class="it" href="#/agenda/${e.inicio.slice(0, 10)}" style="--pc:${e.tipo === "consulta" ? "var(--leaf)" : "var(--must)"}"><span class="d"><b style="font-size:17px">${e.inicio.slice(11, 16)}</b></span><span class="t"><b>${esc(e.titulo)}</b><small>${e.tipo === "consulta" ? (e.modalidade === "online" ? "Consulta online" : "Consulta presencial") : esc(e.tipo || "")}</small></span><span>›</span></a>`).join("")}</div>` : ""}
     ${atras.length ? `<div class="hint"><b>${atras.length} post${atras.length > 1 ? "s" : ""} das últimas semanas ficaram para trás.</b> Tudo bem! Você pode postar agora, mudar a data ou pular. <a href="#/conteudo/atrasados">Ver</a></div>` : ""}
+    ${ret.length ? `<h2>Retornos para marcar</h2><div class="card"><p class="small muted" style="margin:0 0 6px">Pacientes que passaram do prazo de retorno e ainda não têm consulta marcada.</p>
+      ${ret.slice(0, 4).map(({ p, dias }) => `<div class="retl"><div><b>${esc(p.nome)}</b><small class="muted">última consulta há ${dias} dias</small></div>
+        <div class="row wrapr" style="gap:6px">${p.whatsapp ? `<a class="btn sm" target="_blank" rel="noopener" data-conv="${esc(p.id)}" href="${waLink(p.whatsapp, msgRetorno(p))}">${ic("mensagem")} Convidar</a>` : ""}<button class="btn sec sm" data-marcar="${esc(p.id)}">Marcar</button><button class="btn sec sm" data-adiar="${esc(p.id)}">Depois</button></div></div>`).join("")}
+      ${ret.length > 4 ? `<a class="small" href="#/pacientes">Ver todas (${ret.length})</a>` : ""}</div>` : ""}
+    ${resP.length ? `<div class="hint"><b>Como foram seus posts?</b> ${resP.length === 1 ? "1 post espera" : resP.length + " posts esperam"} os números. Com um print dos insights, leva 1 minuto. <button class="btn sec sm" id="resb" style="margin-top:6px">Anotar agora</button></div>` : ""}
     <h2>Próximos posts</h2>
     <div class="list">${prox.map(postRow).join("") || `<p class="muted">Nada planejado. Peça novos posts para a IA ${ic("brilho")}</p>`}</div>
     <div class="grid2" style="margin-top:14px">
@@ -58,6 +67,10 @@ export function render(root) {
   </div>`;
   root.onclick = e => {
     const p = e.target.closest("[data-post]"); if (p) return openPost(p.dataset.post, () => render(root));
+    const cv = e.target.closest("[data-conv]"); if (cv) { const pc = St.byId(S.pacientes, cv.dataset.conv); if (pc) { adiarRetorno(pc, 7); setTimeout(() => render(root), 600); } return; }
+    const mc = e.target.closest("[data-marcar]"); if (mc) return newConsulta({ pacienteId: mc.dataset.marcar, onDone: () => render(root) });
+    const ad = e.target.closest("[data-adiar]"); if (ad) { const pc = St.byId(S.pacientes, ad.dataset.adiar); if (pc) { adiarRetorno(pc, 7); render(root); } return; }
+    if (e.target.closest("#resb")) { const l = resPendentes(); return l.length === 1 ? anotar(l[0], () => render(root)) : painelRes(); }
     const g = e.target.closest("[data-go]"); if (!g) return;
     if (g.dataset.go === "instalar") return installGuide(); location.hash = g.dataset.go;
   };

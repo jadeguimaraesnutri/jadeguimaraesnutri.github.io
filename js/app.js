@@ -225,6 +225,15 @@ function startReminders() {
     const items = [];
     for (const p of St.S.posts) if (p.status !== "postado" && p.d && p.h) items.push({ id: "p" + p.id, t: new Date(p.d + "T" + p.h + ":00").getTime(), msg: `Em ${St.S.notif.antes} min: postar "${p.t}"` });
     for (const e of St.S.eventos) if (e.inicio) items.push({ id: "e" + e.id, t: new Date(e.inicio).getTime(), msg: e.tipo === "consulta" ? `Em ${St.S.notif.antes} min: consulta` : `Em ${St.S.notif.antes} min: ${e.titulo}` });
+    // uma vez por dia (a partir das 9h): retornos e resultados pendentes, sem nome de paciente na notificação
+    const hj = St.today();
+    if (new Date().getHours() >= 9 && St.S.ui.avisoDia !== hj) {
+      const [cl, rs] = await Promise.all([import("./clinic.js"), import("./resultados.js")]);
+      const nr = St.S.consultorio.configurado ? cl.retornosPendentes().length : 0, np = rs.pendentes().length;
+      const partes = [nr ? `${nr} paciente${nr > 1 ? "s" : ""} para convidar ao retorno` : "", np ? `${np} post${np > 1 ? "s" : ""} esperando os números` : ""].filter(Boolean);
+      St.S.ui.avisoDia = hj; St.save();
+      if (partes.length) items.push({ id: "dia" + hj, t: now + 1000, msg: partes.join(" · ") + ". Abra o app para ver." });
+    }
     for (const it of items) {
       const d = it.t - now;
       if (d > 0 && d <= ant && !avisados.has(it.id)) {

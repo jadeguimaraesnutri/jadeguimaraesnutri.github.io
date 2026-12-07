@@ -58,11 +58,13 @@ export function openPost(id, onChange, swap = false) {
     <p style="font-size:18px;border-left:4px solid ${pc};padding-left:12px">“${esc(p.g)}”</p>
     ${p.obj ? `<p class="muted"><b>Objetivo:</b> ${esc(p.obj)}</p>` : ""}
     <div class="grid2" style="margin:12px 0">
-      ${p.f === "R" ? `<button class="btn" data-a="gravar">${ic("camera")} Gravar com teleprompter</button><button class="btn sec" data-a="camera">${ic("celular")} Câmera do celular</button>` : `${p.f === "C" && (p.slides || []).length ? `<button class="btn" data-a="montar" style="grid-column:1/-1">${ic("grade")} Montar carrossel no app (5 opções prontas)</button>` : ""}<button class="btn${p.f === "C" ? " sec" : ""}" data-a="canva">${ic("paleta")} Montar no Canva</button><button class="btn sec" data-a="bancos">${ic("imagem")} Bancos de imagens</button>`}
+      ${p.f === "R" ? `<button class="btn" data-a="gravar">${ic("camera")} Gravar com teleprompter</button><button class="btn sec" data-a="camera">${ic("celular")} Câmera do celular</button><button class="btn sec" data-a="capa">${ic("imagem")} Capa do Reels</button>` : `${p.f === "C" && (p.slides || []).length ? `<button class="btn" data-a="montar" style="grid-column:1/-1">${ic("grade")} Montar carrossel no app (5 opções prontas)</button>` : ""}<button class="btn${p.f === "C" ? " sec" : ""}" data-a="canva">${ic("paleta")} Montar no Canva</button><button class="btn sec" data-a="bancos">${ic("imagem")} Bancos de imagens</button>`}
       <button class="btn sec" data-a="editar-video">${ic("editar_video")} Editar vídeo</button>
       <button class="btn sec" data-a="postar">${ic("enviar")} Postar agora</button>
       <button class="btn sec" data-a="agendar">${ic("relogio")} Agendar no Instagram</button>
       <button class="btn sec" data-a="copiar">${ic("copiar")} Copiar legenda</button>
+      <button class="btn sec" data-a="stories">${ic("celular")} Stories do dia</button>
+      ${p.status === "postado" ? `<button class="btn sec" data-a="res">${ic("grafico")} ${p.res ? "Ver/editar resultados" : "Anotar resultados"}</button>` : ""}
     </div>
     <div class="step"><span>1</span><div><b>Cenário: ${esc(cen[0])}</b><p class="muted">${esc(cen[1])}</p>${p.roupa ? `<p><b>Roupa:</b> ${esc(p.roupa)}</p>` : ""}</div></div>
     <div class="step"><span>2</span><div><b>${p.f === "R" ? "Roteiro do vídeo" : p.f === "C" ? "Slides do carrossel" : "Post e stories"}</b>${scenes}${slides}</div></div>
@@ -99,6 +101,9 @@ async function act(a, p, onChange) {
   if (a === "camera") return nativeCamera(p, onChange);
   if (a === "editar-video") { location.hash = "#/editor/novo/" + encodeURIComponent(p.id); return; }
   if (a === "montar") { import("./carrossel.js").then(m => m.montar(p)); return; }
+  if (a === "capa") { import("./artes.js").then(m => m.capa(p, onChange)); return; }
+  if (a === "stories") { import("./artes.js").then(m => m.stories(p)); return; }
+  if (a === "res") { import("./resultados.js").then(m => m.anotar(p, () => { onChange && onChange(); openPost(p.id, onChange, true); })); return; }
   if (a === "canva") { copy((p.slides || []).map((s, i) => `Slide ${i + 1}: ${s.txt}`).join("\n\n"), "Textos dos slides copiados"); window.open("https://www.canva.com/create/instagram-posts/", "_blank", "noopener"); return; }
   if (a === "bancos") { location.hash = "#/bancos"; return; }
   if (a === "postar") return postNow(p, onChange);

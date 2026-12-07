@@ -19,6 +19,8 @@ export function render(root, params = []) {
       <a class="btn sec" href="#/ia">${ic("brilho")} Criar com IA</a>
       <a class="btn sec" href="#/editor">${ic("editar_video")} Editor de vídeo</a>
       <a class="btn sec" href="#/bancos">${ic("imagem")} Bancos de imagens</a>
+      <button class="btn sec" id="grade">${ic("grade")} Minha grade</button>
+      <button class="btn sec" id="resul">${ic("grafico")} Resultados</button>
     </div>
     <div class="card line" style="margin-top:16px"><h3>Ritmo da semana</h3>
       <p class="small">Seg, Ter, Qua, Qui e Sáb: post no feed · Sexta: só stories (bastidor, enquete, caixinha) · Domingo: gravar os vídeos da semana.</p>
@@ -33,6 +35,8 @@ export function render(root, params = []) {
   root.onclick = e => {
     const m = e.target.closest("[data-m]"); if (m) { modo = m.dataset.m; filtro = "todos"; return refresh(); }
     const p = e.target.closest("[data-post]"); if (p) return openPost(p.dataset.post, refresh);
+    if (e.target.closest("#grade")) return import("../artes.js").then(m => m.grade());
+    if (e.target.closest("#resul")) return import("../resultados.js").then(m => m.painel());
     if (e.target.closest("#novo")) return editPost({ d: hoje, h: "19:00", f: "R", p: "rel", cen: "casa", cenas: [], slides: [] }, refresh, true);
   };
 }

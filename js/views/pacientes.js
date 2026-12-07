@@ -1,6 +1,6 @@
 import * as St from "../store.js";
 import { esc, $, sheet, swapSheet, closeSheet, toast, field, select, formData, idade, onlyDigits, waLink, fmtD, copy } from "../ui.js";
-import { ensureSetup, setupConsultorio, newPatient } from "../clinic.js";
+import { ensureSetup, setupConsultorio, newPatient, retornosPendentes, msgRetorno } from "../clinic.js";
 import { ic } from "../icons.js";
 
 let busca = "";
@@ -15,7 +15,7 @@ export function render(root) {
   const P = St.S.pacientes, hoje = St.today();
   const ult = id => St.S.eventos.filter(e => e.pacienteId === id && e.tipo === "consulta" && e.status === "realizada").sort((a, b) => b.inicio.localeCompare(a.inicio))[0];
   const prox = id => St.S.eventos.filter(e => e.pacienteId === id && e.tipo === "consulta" && e.inicio >= hoje && !["cancelada", "realizada", "faltou"].includes(e.status)).sort((a, b) => a.inicio.localeCompare(b.inicio))[0];
-  const retorno = P.filter(p => { const u = ult(p.id); if (!u || prox(p.id) || p.arquivada) return false; const dias = (Date.now() - new Date(u.inicio).getTime()) / 864e5; return dias > (p.retornoDias || 30); });
+  const retorno = retornosPendentes().map(r => r.p);
   const lista = () => {
     const q = busca.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
     return P.filter(p => !q || p.nome.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").includes(q) || (p.whatsapp || "").includes(q))
@@ -27,7 +27,7 @@ export function render(root) {
   root.innerHTML = `<div class="top"><div class="wrap"><div class="row"><h1 class="sp">Pacientes</h1><button class="btn sec sm" id="cfg" style="background:rgba(255,255,255,.35);border:0">${ic("ajustes")} Consultas</button></div><p>${P.filter(p => !p.arquivada).length} paciente${P.length === 1 ? "" : "s"} ativa${P.length === 1 ? "" : "s"}</p></div></div>
   <div class="wrap">
     <div class="grid2"><button class="btn" id="np">＋ Nova paciente</button><a class="btn sec" href="#/materiais">${ic("documento")} Materiais</a></div>
-    ${retorno.length ? `<div class="hint" style="margin-top:12px"><b>${retorno.length} paciente${retorno.length > 1 ? "s" : ""} sem retorno marcado há mais de um mês.</b><div class="list">${retorno.map(p => `<div class="row" style="margin-top:6px"><span class="sp">${esc(p.nome)}</span>${p.whatsapp ? `<a class="btn sec sm" target="_blank" rel="noopener" href="${waLink(p.whatsapp, St.S.consultorio.msgRetorno.replaceAll("{nome}", p.nome.split(" ")[0]))}">Chamar</a>` : ""}</div>`).join("")}</div></div>` : ""}
+    ${retorno.length ? `<div class="hint" style="margin-top:12px"><b>${retorno.length} paciente${retorno.length > 1 ? "s" : ""} passaram do prazo de retorno.</b><div class="list">${retorno.map(p => `<div class="row" style="margin-top:6px"><span class="sp">${esc(p.nome)}</span>${p.whatsapp ? `<a class="btn sec sm" target="_blank" rel="noopener" href="${waLink(p.whatsapp, msgRetorno(p))}">Chamar</a>` : ""}</div>`).join("")}</div></div>` : ""}
     <input id="q" type="search" placeholder="Buscar paciente" value="${esc(busca)}" style="margin-top:12px">
     <div class="list" id="ls">${lista()}</div>
     <div class="card line" style="margin-top:16px"><h3>Questionário antes da consulta</h3><p class="small">Mande para a paciente responder pelo WhatsApp antes da primeira consulta. Você ganha tempo e ela chega mais preparada.</p>
