@@ -130,7 +130,7 @@ export function abrir({ saudacao = false } = {}) {
     <div id="cv">${bolhas()}</div>
     <div class="row" style="margin-top:8px"><input id="tx" placeholder="Ou escreva aqui" style="flex:1"><button class="btn sm" id="env">Enviar</button></div>
     <label class="ck small"><input type="checkbox" id="mudo" ${St.S.ui.vozMudo ? "checked" : ""}> Responder só por escrito (sem voz)</label>
-    <p class="small muted">${ic("cadeado")} Não fale nomes ou dados de pacientes aqui. A assistente usa o Google Gemini.</p>`;
+    <p class="small muted">${ic("cadeado")} Não fale nomes ou dados de pacientes aqui. A Bella usa o Google Gemini.</p>`;
   const s = sheet({ title: "Bella · sua secretária", body: corpo(), onClose: () => { pararFala(); if (sr) try { sr.onend = null; sr.abort(); } catch (e) {} if (stream) stream.getTracks().forEach(t => t.stop()); },
     onMount: el => {
       const atualizar = () => { s.update(corpo()); const cv = $("#cv", s.el); cv && cv.lastElementChild && cv.lastElementChild.scrollIntoView({ block: "end" }); };
