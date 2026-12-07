@@ -5,7 +5,7 @@ const reduz = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // ---- transição entre telas (Safari 18+ e Chrome); nos outros, a entrada suave do CSS já resolve ----
 export function trocarTela(fn) {
   if (reduz || !document.startViewTransition || document.hidden) return fn();
-  try { const t = document.startViewTransition(fn); return t.updateCallbackDone.catch(() => {}); } catch (e) { return fn(); }
+  try { const t = document.startViewTransition(fn); t.ready.catch(() => {}); t.finished.catch(() => {}); return t.updateCallbackDone.catch(() => {}); } catch (e) { return fn(); }
 }
 
 // ---- indicador que desliza até a aba ativa ----
