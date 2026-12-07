@@ -47,7 +47,9 @@ export async function ask(prompt, { system = REGRAS, images = [], json = false, 
   if (p === "gemini" && St.S.ia.modelo && !/^gemini-/i.test(St.S.ia.modelo.trim())) { St.S.ia.modelo = ""; St.save(); }
   const lista = [...new Set([St.S.ia.modelo, St.S.ia.modeloOk, ...PROV[p].modelos].map(x => (x || "").trim()).filter(Boolean))];
   let last;
+  let tentativas = 0;
   for (const model of lista) {
+    if (rapido && tentativas++ >= 3) break;
     try { progresso && progresso(model); const t = await call(p, key, model, prompt, system, images, json, Math.max(maxTokens, 4096), limite, rapido); if (St.S.ia.modeloOk !== model) { St.S.ia.modeloOk = model; St.save(); } return t; }
     catch (e) {
       last = e; if (e.chave || !e.status) throw e;

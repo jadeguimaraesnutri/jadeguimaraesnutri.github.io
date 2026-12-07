@@ -27,9 +27,10 @@ document.addEventListener("pointerdown", liberarPlayer, { capture: true, once: t
 const TTS = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts", "gemini-2.5-flash-preview-tts"];
 async function vozGoogle(texto) {
   const key = (St.S.ia.chave || "").trim(); if (!key || (St.S.ia.provedor || "gemini") !== "gemini") throw new Error("sem chave");
-  const lista = [...new Set([St.S.ia.ttsOk, ...TTS].filter(Boolean))];
+  if (ttsFalhou >= 2) throw new Error("voz do Google indisponível");
+  const lista = St.S.ia.ttsOk ? [St.S.ia.ttsOk] : TTS.slice(0, 2);
   for (const m of lista) {
-    const ac = new AbortController(); const tm = setTimeout(() => ac.abort(), 15000);
+    const ac = new AbortController(); const tm = setTimeout(() => ac.abort(), 7000);
     try {
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: "POST", signal: ac.signal, headers: { "content-type": "application/json", "x-goog-api-key": key },
         body: JSON.stringify({ contents: [{ parts: [{ text: "Fale em português do Brasil, com voz calorosa, simpática e profissional de secretária: " + texto }] }], generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Despina" } } } } }) });
@@ -46,8 +47,10 @@ async function vozGoogle(texto) {
       return new Blob([h.buffer, pcm], { type: "audio/wav" });
     } catch (e) { clearTimeout(tm); }
   }
+  ttsFalhou++; if (St.S.ia.ttsOk) { St.S.ia.ttsOk = ""; St.save(); }
   throw new Error("voz do Google indisponível");
 }
+let ttsFalhou = 0, srFalhou = false;
 function vozCelular(texto, fim) {
   if (!("speechSynthesis" in window)) { fim && fim(); return; }
   try {
@@ -108,7 +111,7 @@ Responda SOMENTE em JSON: {"ouvi": "o que a Jade disse, transcrito", "resposta":
 async function perguntar({ audio, texto }, progresso) {
   const hist = conversa.slice(-6).map(m => `${m.q ? "Jade" : "Assistente"}: ${m.t}`).join("\n");
   const prompt = `${contexto()}\n${hist ? "Conversa até agora:\n" + hist + "\n" : ""}${audio ? "A Jade falou no áudio anexo." : "A Jade escreveu: " + texto}`;
-  const raw = await AI.ask(prompt, { system: AI.REGRAS + "\n\n" + INSTR, images: audio ? [audio] : [], json: true, maxTokens: 1500, limite: audio ? 40000 : 25000, rapido: true, progresso });
+  const raw = await AI.ask(prompt, { system: AI.REGRAS + "\n\n" + INSTR, images: audio ? [audio] : [], json: true, maxTokens: 1500, limite: audio ? 30000 : 15000, rapido: true, progresso });
   let j; try { j = AI.parseJSON(raw); } catch (e) { j = { resposta: String(raw).slice(0, 400) }; }
   return { ouvi: texto ? "" : (j.ouvi || ""), resposta: j.resposta || "Desculpa, não entendi. Pode repetir?", abrir: ROTAS[j.abrir] ? j.abrir : "" };
 }
@@ -121,7 +124,9 @@ export function abrir({ saudacao = false } = {}) {
   if ((St.S.ia.provedor || "gemini") !== "gemini") { toast("A conversa por voz usa o Google Gemini. Troque em Mais → Inteligência Artificial.", 4500); }
   let rec = null, stream = null, chunks = [], estado = "pronto", detalhe = "", sr = null, parcial = "";
   // iPhone (Safari) e Chrome têm reconhecimento de fala próprio: transcreve no celular e manda só o texto (mais rápido e confiável)
-  const SR = window.__semSR ? null : (window.SpeechRecognition || window.webkitSpeechRecognition);
+  // No iPhone o reconhecimento do Safari falha a partir da 2ª vez: lá gravamos o áudio e a IA do Google entende direto.
+  const iOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const SR = (window.__semSR || iOS || srFalhou) ? null : (window.SpeechRecognition || window.webkitSpeechRecognition);
   const bolhas = () => conversa.map(m => `<div class="card ${m.q ? "" : "line"}" style="${m.q ? "margin-left:14%;background:color-mix(in srgb,var(--must) 30%,var(--glass))" : "margin-right:10%"}">${esc(m.t)}</div>`).join("");
   const corpo = () => `<div style="text-align:center;margin-top:10px">
       <div class="bella-topo ${estado}">${bella(92)}</div>
@@ -159,7 +164,7 @@ export function abrir({ saudacao = false } = {}) {
             sr.lang = "pt-BR"; sr.interimResults = true; sr.continuous = false; sr.maxAlternatives = 1;
             sr.onresult = ev => { let t = ""; for (const r of ev.results) t += r[0].transcript; parcial = t; if (ev.results[ev.results.length - 1].isFinal) final = t; const e = $("#est", s.el); if (e) e.textContent = "“" + t + "” · toque para enviar"; };
             sr.onerror = ev => { if (ev.error === "not-allowed" || ev.error === "service-not-allowed") toast("Permita o microfone e o reconhecimento de fala para este site (Ajustes do iPhone → Safari).", 5000); };
-            sr.onend = () => { if (!sr) return; const t = (final || parcial).trim(); sr = null; if (!t) { estado = "pronto"; atualizar(); return toast("Não ouvi nada. Toque e fale de novo."); } conversa.push({ q: true, t }); responder({ texto: t }); };
+            sr.onend = () => { if (!sr) return; const t = (final || parcial).trim(); sr = null; if (!t) { srFalhou = true; estado = "pronto"; atualizar(); return toast("Não consegui ouvir. Toque no microfone e fale de novo."); } conversa.push({ q: true, t }); responder({ texto: t }); };
             try { sr.start(); estado = "gravando"; atualizar(); return; } catch (e) { sr = null; }
           }
         }
@@ -170,8 +175,15 @@ export function abrir({ saudacao = false } = {}) {
         rec.onstop = async () => {
           stream.getTracks().forEach(t => t.stop()); stream = null;
           const blob = new Blob(chunks, { type: rec.mimeType || "audio/webm" });
-          try { const a = await paraWav(blob); if (a.dur < 0.4) { estado = "pronto"; atualizar(); return toast("Não deu para ouvir. Segure um pouco mais."); } responder({ audio: a }); }
-          catch (e) { estado = "pronto"; atualizar(); toast("Não consegui ler o áudio. Tente escrever."); }
+          if (blob.size < 1500) { estado = "pronto"; atualizar(); return toast("Não deu para ouvir. Fale um pouco mais antes de tocar de novo."); }
+          let a = null;
+          try { a = await Promise.race([paraWav(blob), new Promise((_, n) => setTimeout(() => n(new Error("demorou")), 8000))]); } catch (e) { a = null; }
+          if (a && a.dur < 0.4) { estado = "pronto"; atualizar(); return toast("Não deu para ouvir. Fale um pouco mais antes de tocar de novo."); }
+          if (!a) { // não deu para converter: manda o áudio como foi gravado
+            const b64 = await new Promise(ok => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(",")[1] || ""); fr.readAsDataURL(blob); });
+            a = { mime: (blob.type || "audio/mp4").split(";")[0], b64 };
+          }
+          responder({ audio: a });
         };
         rec.start(); estado = "gravando"; atualizar();
         setTimeout(() => { if (rec && rec.state === "recording") rec.stop(); }, 30000);
