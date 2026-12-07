@@ -2,7 +2,7 @@
 import { kvGet, kvSet, kvDel, blobDel } from "./db.js";
 import * as C from "./crypto.js";
 
-export const VERSION = "1.5.1";
+export const VERSION = "1.5.2";
 let key = null;          // chave dos dados (em memória enquanto o app está aberto)
 export let S = null;     // estado
 let saveT = null, saving = Promise.resolve();

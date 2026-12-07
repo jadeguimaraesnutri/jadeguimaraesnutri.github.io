@@ -3,6 +3,7 @@ import { blobGet } from "./db.js";
 // Entrada do app: trava/primeiro acesso, rotas, lembretes.
 import * as St from "./store.js";
 import "./fx.js";
+import { trocarTela } from "./motion.js";
 import * as Voz from "./voz.js";
 import { esc, $, $$, toast, sheet, closeAllSheets, sheetOpen, copy, fecharCamada, ask } from "./ui.js";
 import { hasVault } from "./store.js";
@@ -71,11 +72,11 @@ async function route() {
   try {
     const mod = await ROUTES[key]();
     current = { key, params: rest.map(decodeURIComponent) };
-    app.innerHTML = "";
-    const view = document.createElement("div"); app.appendChild(view);
-    await mod.render(view, current.params);
+    const view = document.createElement("div");
+    let erro = null;
+    await trocarTela(async () => { try { app.replaceChildren(view); await mod.render(view, current.params); window.scrollTo(0, 0); } catch (e) { erro = e; } });
+    if (erro) throw erro;
     Voz.fab();
-    window.scrollTo(0, 0);
   } catch (e) {
     console.error(e);
     app.innerHTML = `<div class="wrap"><div class="warnbox"><b>Algo deu errado ao abrir esta tela.</b><br>Tente voltar ao início. Se continuar, abra Mais → Manutenção.</div><a class="btn" href="#/inicio">Voltar ao início</a></div>`;
