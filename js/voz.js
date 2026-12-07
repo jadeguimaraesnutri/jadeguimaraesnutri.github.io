@@ -33,7 +33,7 @@ async function vozGoogle(texto) {
     const ac = new AbortController(); const tm = setTimeout(() => ac.abort(), 7000);
     try {
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: "POST", signal: ac.signal, headers: { "content-type": "application/json", "x-goog-api-key": key },
-        body: JSON.stringify({ contents: [{ parts: [{ text: "Fale em português do Brasil, com voz calorosa, simpática e profissional de secretária: " + texto }] }], generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Despina" } } } } }) });
+        body: JSON.stringify({ contents: [{ parts: [{ text: texto }] }], generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Despina" } } } } }) });
       clearTimeout(tm);
       if (!r.ok) continue;
       const j = await r.json(); const part = (j.candidates?.[0]?.content?.parts || []).find(x => x.inlineData || x.inline_data);
