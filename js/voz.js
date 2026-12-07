@@ -13,6 +13,11 @@ function vozBR() {
   const vs = speechSynthesis.getVoices().filter(v => /^pt(-|_)BR/i.test(v.lang));
   return vs.find(v => /Google|Luciana|Francisca|Thalita|Natural/i.test(v.name)) || vs.find(v => /female|mulher/i.test(v.name)) || vs[0] || null;
 }
+// iPhone só deixa o app falar depois de um toque da pessoa: chamar isto dentro de um toque
+let acordada = false;
+export function acordarVoz() { if (acordada || !("speechSynthesis" in window)) return; try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); acordada = true; } catch (e) {} }
+document.addEventListener("pointerdown", () => acordarVoz(), { capture: true, once: true });
+document.addEventListener("touchend", () => acordarVoz(), { capture: true, once: true });
 export function falar(texto, fim) {
   if (!("speechSynthesis" in window) || St.S.ui.vozMudo) { fim && fim(); return; }
   try {
@@ -90,6 +95,7 @@ export function abrir({ saudacao = false } = {}) {
         } catch (e) { estado = "pronto"; conversa.push({ q: false, t: "Ops: " + e.message }); atualizar(); }
       };
       $("#mic", el).onclick = async () => {
+        acordarVoz();
         if (estado === "falando") { try { speechSynthesis.cancel(); } catch (e) {} estado = "pronto"; atualizar(); return; }
         if (estado === "pensando") return;
         if (estado === "gravando") { rec.stop(); return; }
@@ -125,7 +131,7 @@ export function fab() {
   if (!mostra) { if (b) b.remove(); return; }
   if (b) return;
   b = document.createElement("button"); b.id = "fabvoz"; b.className = "fab"; b.setAttribute("aria-label", "Falar com a assistente"); b.innerHTML = ic("microfone");
-  b.onclick = () => abrir(); document.body.appendChild(b);
+  b.onclick = () => { acordarVoz(); abrir(); }; document.body.appendChild(b);
 }
 
 // chave vinda do link pessoal (#ia=...): guardada só até o cofre ser aberto/criado

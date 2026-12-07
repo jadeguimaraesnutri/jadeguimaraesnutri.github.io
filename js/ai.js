@@ -2,7 +2,7 @@
 import * as St from "./store.js";
 
 export const PROV = {
-  gemini: { nome: "Google Gemini (grátis)", modelos: ["gemini-flash-latest", "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-2.5-flash"], link: "https://aistudio.google.com/app/apikey" },
+  gemini: { nome: "Google Gemini (grátis)", modelos: ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash"], link: "https://aistudio.google.com/app/apikey" },
   openai: { nome: "ChatGPT (OpenAI, pago)", modelos: ["gpt-4.1-mini", "gpt-4o-mini"], link: "https://platform.openai.com/api-keys" },
   anthropic: { nome: "Claude (Anthropic, pago)", modelos: ["claude-haiku-5-5", "claude-sonnet-5-5"], link: "https://console.anthropic.com/settings/keys" }
 };
@@ -29,7 +29,7 @@ async function jfetch(url, opt) {
     if (/API key not valid|API_KEY_INVALID|invalid api key|incorrect api key/i.test(m) || r.status === 401) txt = "A chave de IA não foi aceita. Confira se copiou a chave inteira em Mais → Inteligência Artificial.";
     else if (r.status === 403) txt = "A chave não tem permissão para esse modelo de IA (" + m + ")";
     else if (r.status === 429) txt = "Limite gratuito da IA atingido por agora. Espere alguns minutos e tente de novo.";
-    else if (r.status >= 500) txt = "A IA está sobrecarregada agora. Tente de novo em alguns minutos.";
+    else if (r.status >= 500) txt = "A IA do Google está ocupada agora. Tente de novo em alguns minutos. (" + m + ")";
     const e = new Error(txt || m || "Erro " + r.status); e.status = r.status; e.raw = m; e.chave = /API key not valid|API_KEY_INVALID|invalid api key|incorrect api key/i.test(m) || r.status === 401; throw e;
   }
   return j;
@@ -44,7 +44,12 @@ export async function ask(prompt, { system = REGRAS, images = [], json = false, 
   let last;
   for (const model of lista) {
     try { const t = await call(p, key, model, prompt, system, images, json, Math.max(maxTokens, 4096)); if (St.S.ia.modeloOk !== model) { St.S.ia.modeloOk = model; St.save(); } return t; }
-    catch (e) { last = e; if (e.chave || !e.status || e.status >= 500) throw e; if (St.S.ia.modeloOk === model) { St.S.ia.modeloOk = ""; } }
+    catch (e) {
+      last = e; if (e.chave || !e.status) throw e;
+      if (St.S.ia.modeloOk === model) St.S.ia.modeloOk = "";
+      // modelo ocupado (503) ou instável: espera um instante e tenta o próximo
+      if (e.status >= 500) await new Promise(r => setTimeout(r, 700));
+    }
   }
   throw last;
 }
