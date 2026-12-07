@@ -242,7 +242,7 @@ export function fab() {
 
 // chave vinda do link pessoal (#ia=...): guardada só até o cofre ser aberto/criado
 export function pegarChaveDoLink() {
-  const h = location.hash || ""; const m = h.match(/^#ia=([A-Za-z0-9_\-]{20,})/);
+  const h = location.hash || ""; const m = h.match(/^#ia=([A-Za-z0-9_.\-]{20,})/);
   if (!m) return;
   try { sessionStorage.setItem("jn-ia", m[1]); } catch (e) {}
   history.replaceState(null, "", location.pathname);

@@ -47,7 +47,7 @@ export function setup(after) {
       const passos = () => { const p = $("[name=prov]", el).value; $("#passos", el).innerHTML = p === "gemini" ? `
         <div class="step"><span>1</span><div><b>Abra o Google AI Studio</b><p><a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">aistudio.google.com/app/apikey</a> e entre com sua conta Google (a mesma que você já criou).</p></div></div>
         <div class="step"><span>2</span><div><b>Toque em "Create API key" (Criar chave de API)</b><p>Se pedir um projeto, escolha o que aparecer ou "Create project". Aceite os termos.</p></div></div>
-        <div class="step"><span>3</span><div><b>Copie a chave</b><p>É um texto que começa com <b>AIza…</b>. Toque no ícone de copiar ao lado.</p></div></div>
+        <div class="step"><span>3</span><div><b>Copie a chave</b><p>É um texto longo (começa com <b>AIza…</b> ou <b>AQ.…</b>). Toque no ícone de copiar ao lado.</p></div></div>
         <div class="step"><span>4</span><div><b>Cole abaixo e toque em Testar</b><p>No plano grátis do Google existe um limite de uso por minuto e por dia; para o seu uso, dá e sobra.</p></div></div>` :
         `<div class="step"><span>1</span><div><b>Crie a chave</b><p><a href="${AI.PROV[p].link}" target="_blank" rel="noopener">${AI.PROV[p].link.replace("https://", "")}</a></p></div></div><div class="step"><span>2</span><div><b>Atenção: é pago por uso</b><p>Precisa cadastrar cartão no site. Veja os preços em Mais → Aprender.</p></div></div>`; };
       $("[name=prov]", el).onchange = passos; passos();
