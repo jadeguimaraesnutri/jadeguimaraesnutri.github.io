@@ -12,7 +12,7 @@ const PASSOS = [
   ["#/pacientes", "Em Pacientes fica a ficha completa de cada uma: anamnese, medidas com gráfico, exames, plano alimentar com a Tabela TACO e evolução. Tudo protegido por senha, só no seu celular."],
   ["#/financeiro", "No Financeiro você vê quanto entrou, quanto saiu e quanto sobrou no mês, com recibo e planilha."],
   ["#/ia", "Aqui é a Inteligência Artificial: posts do próximo mês, análise do seu Instagram e ideias. E eu fico sempre no cantinho da tela, é só tocar na minha foto e falar comigo."],
-  ["#/ia", `Um aviso importante: quando você conversa comigo, eu respondo com uma voz natural do Google. No plano grátis ela tem um limite de mais ou menos ${LIMITE_VOZ} respostas faladas por dia. Na minha janela tem uma barrinha mostrando quanto já usou. Quando acabar, eu continuo te respondendo com a voz do celular, e às cinco da manhã renova.`],
+  ["#/ia", `Um aviso importante: quando você conversa comigo, eu respondo com uma voz natural do Google. No plano grátis ela tem um limite de mais ou menos ${LIMITE_VOZ} respostas faladas por dia. Na minha janela tem uma barrinha mostrando quanto já usou. Quando acabar, eu continuo te respondendo por escrito, e às cinco da manhã a minha voz volta.`],
   ["#/mais", "Em Mais ficam os bancos de imagens grátis, materiais para pacientes, plano de carreira, aprender e as integrações."],
   ["#/ajustes", "Nos Ajustes você deixa o app com a sua cara: troca o logo quando quiser, muda a cor, o tamanho da letra e a senha."],
   ["#/manutencao", "E aqui na Manutenção: uma vez por semana, toque em Fazer cópia agora e salve no Google Drive. Assim nada se perde, nem se trocar de celular."],
@@ -38,8 +38,7 @@ function mostrar() {
     <div class="tb-bar"><i style="width:${Math.round((i + 1) / PASSOS.length * 100)}%"></i></div>
     <div class="row" style="gap:8px">${i > 0 ? `<button class="btn sec sm" data-t="ant">Voltar</button>` : ""}<button class="btn sm" data-t="prx" style="flex:1">${i < PASSOS.length - 1 ? "Próximo" : "Começar a usar"}</button></div>`;
   el.classList.add("falando");
-  // o tour fala com a voz do celular para não gastar o limite diário da voz natural (que fica para as conversas)
-  falar(texto, () => el && el.classList.remove("falando"), { natural: false });
+  falar(texto, () => el && el.classList.remove("falando"));
   el.onclick = e => {
     if (e.target.closest(".tb-x")) return parar();
     const b = e.target.closest("[data-t]"); if (!b) return;

@@ -32,7 +32,7 @@ export function usoVoz() { const u = St.S.ia.vozUso || {}; return u.dia === diaG
 function marcaVoz(esgotado, modeloFora) { const u = usoVoz(); const fora = modeloFora ? [...new Set([...u.fora, modeloFora])] : u.fora; St.S.ia.vozUso = { dia: diaGoogle(), n: u.n + (esgotado || modeloFora ? 0 : 1), esgotado: esgotado || u.esgotado || fora.length >= 2, fora }; St.save(); document.querySelectorAll("[data-usovoz]").forEach(e => { e.outerHTML = barraVoz(); }); }
 export function barraVoz() {
   const u = usoVoz(), pct = u.esgotado ? 100 : Math.min(100, Math.round(u.n / LIMITE_VOZ * 100));
-  return `<div class="usovoz" data-usovoz><div class="row small" style="justify-content:space-between"><span>Voz natural hoje</span><b>${u.esgotado ? "esgotada · volta às 5h" : `${u.n} de ~${LIMITE_VOZ}`}</b></div><div class="bar"><i style="width:${pct}%;${pct >= 80 ? "background:var(--red)" : ""}"></i></div><p class="small muted" style="margin:4px 0 0">Quando acabar, a Bella continua respondendo com a voz do celular. Renova todo dia às 5h.</p></div>`;
+  return `<div class="usovoz" data-usovoz><div class="row small" style="justify-content:space-between"><span>Voz natural hoje</span><b>${u.esgotado ? "esgotada · volta às 5h" : `${u.n} de ~${LIMITE_VOZ}`}</b></div><div class="bar"><i style="width:${pct}%;${pct >= 80 ? "background:var(--red)" : ""}"></i></div><p class="small muted" style="margin:4px 0 0">Quando acabar, a Bella continua respondendo por escrito. A voz volta todo dia às 5h.</p></div>`;
 }
 async function vozGoogle(texto) {
   if (usoVoz().esgotado) throw new Error("limite do dia");
@@ -90,13 +90,21 @@ export async function falar(texto, fim, { natural = true } = {}) {
   if (St.S.ui.vozMudo) { fim && fim(); return; }
   let acabou = false; const ok = () => { if (!acabou) { acabou = true; fim && fim(); } };
   try {
-    if (!natural) throw new Error("voz do celular");
     const blob = await vozGoogle(texto);
     if (urlFala) URL.revokeObjectURL(urlFala); urlFala = URL.createObjectURL(blob);
-    player.onended = ok; player.onerror = () => { if (!acabou) vozCelular(texto, ok); };
+    player.onended = ok; player.onerror = ok;
     player.src = urlFala; await player.play();
     setTimeout(ok, 90000);
-  } catch (e) { vozCelular(texto, ok); }
+  } catch (e) {
+    // sem a voz natural (limite do dia/minuto ou sem internet): a Bella responde só por escrito, sem a voz robótica do celular
+    avisoSemVoz(e); ok();
+  }
+}
+let avisado = "";
+function avisoSemVoz(e) {
+  const dia = /limite do dia/.test(e && e.message), k = dia ? "dia" : "outro";
+  if (avisado === k) return; avisado = k;
+  import("./ui.js").then(m => m.toast(dia ? "A voz da Bella acabou por hoje. Ela continua respondendo por escrito e a voz volta às 5h." : "A voz da Bella está descansando um minutinho. Esta resposta veio por escrito.", 5000));
 }
 if ("speechSynthesis" in window) { try { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => {}; } catch (e) {} }
 
